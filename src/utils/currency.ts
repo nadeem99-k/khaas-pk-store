@@ -27,12 +27,43 @@ export function getSizeStock(product: Product, size?: string): number {
   return product.stock;
 }
 
-export function getEstimatedDateRange(minDays: number, maxDays: number): string {
+export function isStitchedVariant(product: Product, size?: string): boolean {
+  if (!size) return false;
+  return Boolean(product.sizeLeadTime?.[size]?.toLowerCase().includes('stitched'));
+}
+
+export function formatSelectedSizeLabel(product: Product, size: string): string {
+  if (!size) return '';
+  if (isStitchedVariant(product, size)) {
+    return `Stitched (${size})`;
+  }
+  return size;
+}
+
+/**
+ * Adds `workingDays` Mon–Fri working days from current PKT (UTC+5) date,
+ * strictly skipping Saturdays (6) and Sundays (0).
+ */
+export function addWorkingDaysPkt(workingDays: number): Date {
   const pktNow = new Date(Date.now() + 5 * 60 * 60 * 1000);
-  const start = new Date(pktNow);
-  start.setUTCDate(start.getUTCDate() + minDays);
-  const end = new Date(pktNow);
-  end.setUTCDate(end.getUTCDate() + maxDays);
+  const cursor = new Date(
+    Date.UTC(pktNow.getUTCFullYear(), pktNow.getUTCMonth(), pktNow.getUTCDate())
+  );
+
+  let remaining = Math.max(0, Math.round(workingDays));
+  while (remaining > 0) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const day = cursor.getUTCDay();
+    if (day !== 0 && day !== 6) {
+      remaining -= 1;
+    }
+  }
+  return cursor;
+}
+
+export function getEstimatedDateRange(minWorkingDays: number, maxWorkingDays: number): string {
+  const start = addWorkingDaysPkt(minWorkingDays);
+  const end = addWorkingDaysPkt(maxWorkingDays);
 
   const fmt = (d: Date) =>
     d.toLocaleDateString('en-US', {

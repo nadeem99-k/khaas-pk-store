@@ -29,7 +29,7 @@ import {
   STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
 import { DeliveryMethod, OrderRecord, PaymentMethod } from '../types';
-import { formatPrice, getEstimatedDateRange } from '../utils/currency';
+import { formatPrice, formatSelectedSizeLabel, getEstimatedDateRange } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 
@@ -113,13 +113,13 @@ export const CheckoutPage: React.FC = () => {
     (item) =>
       item.product.sizeLeadTime?.[item.selectedSize]?.toLowerCase().includes('stitched') ?? false
   );
-  const extraMin = hasCustomStitchedItem ? 5 : 0;
-  const extraMax = hasCustomStitchedItem ? 7 : 0;
+  const dispatchMin = hasCustomStitchedItem ? 5 : 1;
+  const dispatchMax = hasCustomStitchedItem ? 7 : 2;
   const standardDateRange = getEstimatedDateRange(
-    cityEst.minDays + extraMin,
-    cityEst.maxDays + extraMax
+    dispatchMin + cityEst.minDays,
+    dispatchMax + cityEst.maxDays
   );
-  const expressDateRange = getEstimatedDateRange(1 + extraMin, 2 + extraMax);
+  const expressDateRange = getEstimatedDateRange(dispatchMin + 1, dispatchMax + 2);
   const netSubtotal = Math.max(0, cartSubtotalPKR - discountPKR);
   const isFreeGiftWrap = netSubtotal >= GIFT_WRAP_FREE_THRESHOLD_PKR;
   const giftWrapFeePKR = giftWrap ? (isFreeGiftWrap ? 0 : GIFT_WRAP_FEE_PKR) : 0;
@@ -227,7 +227,7 @@ export const CheckoutPage: React.FC = () => {
         productId: item.product.id,
         name: item.product.name,
         image: item.product.image,
-        size: item.selectedSize,
+        size: formatSelectedSizeLabel(item.product, item.selectedSize),
         color: item.selectedColor,
         quantity: item.quantity,
         pricePKR: item.unitPricePKR,
@@ -572,8 +572,8 @@ export const CheckoutPage: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-xs text-[#4A524C] mt-1">
-                        Est. arrival: <strong>{standardDateRange}</strong> • Free above{' '}
-                        {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} post-discount.
+                        Est. arrival: <strong>{standardDateRange}</strong> ({dispatchMin}–{dispatchMax} working days dispatch + {cityEst.minDays}–{cityEst.maxDays} working days transit) • Free on orders of{' '}
+                        {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount.
                       </p>
                     </button>
 
@@ -794,8 +794,8 @@ export const CheckoutPage: React.FC = () => {
                   />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-[#141A16] truncate">{item.product.name}</p>
-                    <p className="text-[11px] text-[#5C645E]">
-                      {item.selectedSize} • {item.selectedColor} × {item.quantity}
+                    <p className="text-[11px] text-[#4A524C]">
+                      {`${formatSelectedSizeLabel(item.product, item.selectedSize)} • ${item.selectedColor} × ${item.quantity}`}
                     </p>
                   </div>
                   <span className="text-xs font-extrabold text-[#141A16] shrink-0">
@@ -866,13 +866,24 @@ export const CheckoutPage: React.FC = () => {
                   </span>
                 </div>
               )}
-              <div className="flex justify-between text-[#5C645E]">
+              <div className="flex justify-between text-[#4A524C]">
                 <span>
                   {deliveryMethod === 'express' ? 'Express Courier' : 'Standard Delivery'}
                 </span>
                 <span className="font-semibold text-[#0B5D3B]">
                   {shippingPKR === 0 ? 'FREE' : formatPrice(shippingPKR, currency)}
                 </span>
+              </div>
+              <div className="rounded-xl bg-[#FAF8F3] border border-[#EAE2D1] p-2.5 text-[11px] text-[#4A524C] space-y-0.5">
+                <p className="font-bold text-[#0B5D3B]">
+                  Est. Delivery: {deliveryMethod === 'express' ? expressDateRange : standardDateRange}
+                </p>
+                <p>
+                  {hasCustomStitchedItem
+                    ? `Includes 5–7 working days custom stitching + ${cityEst.minDays}–${cityEst.maxDays} working days transit`
+                    : `Dispatch 1–2 working days + ${cityEst.minDays}–${cityEst.maxDays} working days transit`}
+                  {resolvedCity ? ` (${resolvedCity})` : ' (nationwide Mon–Fri working days)'}.
+                </p>
               </div>
               <div className="flex justify-between text-base font-extrabold text-[#141A16] pt-3 border-t border-[#F2EDE2]">
                 <span>

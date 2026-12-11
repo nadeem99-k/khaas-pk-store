@@ -19,7 +19,7 @@ import {
   PROMO_CODES,
   STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
-import { formatPrice } from '../utils/currency';
+import { formatPrice, formatSelectedSizeLabel } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 
@@ -48,6 +48,7 @@ export const CartPage: React.FC = () => {
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
 
+  const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
   const afterDiscount = Math.max(0, cartSubtotalPKR - discountPKR);
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - afterDiscount);
   const progressPct = Math.min(
@@ -91,9 +92,7 @@ export const CartPage: React.FC = () => {
           Your Shopping Bag
         </h1>
         <p className="text-sm text-[#5C645E] mt-1">
-          {cart.reduce((s, i) => s + i.quantity, 0)} items • Standard shipping{' '}
-          {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} (free above{' '}
-          {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} post-discount)
+          {`${totalQty} ${totalQty === 1 ? 'item' : 'items'} • Standard shipping ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} (free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount)`}
         </p>
       </div>
 
@@ -133,12 +132,13 @@ export const CartPage: React.FC = () => {
                 <Truck className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
                 {remainingForFree === 0 ? (
                   <span className="text-[#0B5D3B]">
-                    Unlocked <strong>FREE Nationwide Standard Delivery</strong> (post-discount subtotal ≥{' '}
-                    {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})!
+                    Unlocked <strong>FREE Nationwide Standard Delivery</strong> (orders of{' '}
+                    {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount)!
                   </span>
                 ) : (
                   <span>
-                    Add <strong>{formatPrice(remainingForFree, currency)}</strong> more (after discounts) for Free Delivery — otherwise{' '}
+                    Add <strong>{formatPrice(remainingForFree, currency)}</strong> more for Free Delivery on orders of{' '}
+                    {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more — otherwise{' '}
                     {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} standard shipping
                   </span>
                 )}
@@ -187,7 +187,7 @@ export const CartPage: React.FC = () => {
                   </div>
 
                   <p className="text-xs text-[#5C645E] mt-0.5">
-                    {item.selectedSize} • {item.selectedColor} • {item.product.originCity}
+                    {`${formatSelectedSizeLabel(item.product, item.selectedSize)} • ${item.selectedColor} • ${item.product.originCity}`}
                   </p>
 
                   <div className="flex items-center justify-between mt-3">
@@ -274,9 +274,7 @@ export const CartPage: React.FC = () => {
             {upsellItems.length > 0 && (
               <div className="rounded-2xl bg-[#F4F0E6] border border-[#E7E0D0] p-4 space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#4A524C]">
-                  {remainingForFree > 0
-                    ? `Pair Another Item to Unlock Free Delivery (Above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})`
-                    : 'Complete Your Pakistani Parcel'}
+                  Pairs Well With Your Bag
                 </p>
                 <div className="grid sm:grid-cols-3 gap-2.5">
                   {upsellItems.map((u) => (

@@ -161,11 +161,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
   const isCustomStitched =
     Boolean(selectedSize) &&
     Boolean(product.sizeLeadTime?.[selectedSize]?.toLowerCase().includes('stitched'));
-  const extraMinDays = isCustomStitched ? 5 : 0;
-  const extraMaxDays = isCustomStitched ? 7 : 0;
+  const dispatchMinDays = isCustomStitched ? 5 : 1;
+  const dispatchMaxDays = isCustomStitched ? 7 : 2;
   const dateRangeText = getEstimatedDateRange(
-    cityEst.minDays + extraMinDays,
-    cityEst.maxDays + extraMaxDays
+    dispatchMinDays + cityEst.minDays,
+    dispatchMaxDays + cityEst.maxDays
   );
 
   const relatedProducts = products
@@ -705,12 +705,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                 </select>
               </div>
               <p className="text-xs text-[#0B5D3B] font-semibold">
-                {isCustomStitched
-                  ? `Order today → Estimated arrival: ${dateRangeText} (includes 5–7 working days custom stitching + ${cityEst.label})`
-                  : `Order today → Estimated arrival: ${dateRangeText} (${cityEst.label})`}
+                {`Estimated arrival: ${dateRangeText}`}
               </p>
-              <p className="text-[11px] text-[#5C645E]">
-                {`Standard delivery fee: ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} • Free above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} (post-discount total).`}
+              <p className="text-[11px] text-[#4A524C]">
+                {isCustomStitched
+                  ? `Dispatch: 5–7 working days (Custom Stitched) + Courier transit: ${cityEst.minDays}–${cityEst.maxDays} working days (${cityEst.label}). Mon–Fri working days only.`
+                  : `Dispatch: 1–2 working days + Courier transit: ${cityEst.minDays}–${cityEst.maxDays} working days (${cityEst.label}). Mon–Fri working days only.`}
+              </p>
+              <p className="text-[11px] text-[#4A524C]">
+                {`Standard delivery fee: ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} • Free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more (post-discount total).`}
               </p>
               <div className="flex items-center gap-2 text-[11px] text-[#5C645E] pt-0.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#0B5D3B] shrink-0" />
@@ -976,7 +979,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                     />
                   </div>
                   <p className="text-[11px] text-[#4A524C]">
-                    Verified Buyer Reviews Only: your Order ID and mobile number must match a placed order for this item.
+                    Verified Buyer Reviews: Reviews are checked against your Order ID and mobile number before publishing and may not appear immediately.
                   </p>
                   {revError && (
                     <p className="text-xs font-semibold text-[#B42318] bg-[#B42318]/10 px-3 py-2 rounded-xl">

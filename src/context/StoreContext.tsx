@@ -81,7 +81,12 @@ interface StoreContextValue {
   promoDiscountPKR: number;
   discountPKR: number;
   toasts: ToastMessage[];
-  pushToast: (title: string, subtitle?: string, type?: ToastMessage['type']) => void;
+  pushToast: (
+    title: string,
+    subtitle?: string,
+    type?: ToastMessage['type'],
+    dedupeKey?: string
+  ) => void;
   dismissToast: (id: string) => void;
 }
 
@@ -423,10 +428,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const pushToast = (
     title: string,
     subtitle?: string,
-    type: ToastMessage['type'] = 'success'
+    type: ToastMessage['type'] = 'success',
+    dedupeKey?: string
   ) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, title, subtitle, type }]);
+    setToasts((prev) => {
+      const filtered = dedupeKey
+        ? prev.filter((t) => t.dedupeKey !== dedupeKey)
+        : prev;
+      return [...filtered.slice(-2), { id, title, subtitle, type, dedupeKey }];
+    });
     setTimeout(() => dismissToast(id), 3400);
   };
 
@@ -636,25 +647,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     if (promoCode && !promoEval.ok) {
       setPromoCode('');
-      pushToast('Promo Removed', promoEval.message, 'info');
+      pushToast('Promo Removed', promoEval.message, 'info', 'promo');
     }
   }, [promoCode, promoEval.ok, promoEval.message]);
 
   const applyPromoCode = (rawCode: string): PromoResult => {
     const result = evaluatePromoForCart(rawCode, cart, bundleDiscountPKR, usedPromos, currency);
     if (!result.ok) {
-      pushToast('Promo Not Applied', result.message, 'warning');
+      pushToast('Promo Not Applied', result.message, 'warning', 'promo');
       return result;
     }
     const clean = rawCode.trim().toUpperCase();
     setPromoCode(clean);
-    pushToast(`Promo ${clean} Applied!`, result.message, 'success');
+    pushToast(`Promo ${clean} Applied!`, result.message, 'success', 'promo');
     return result;
   };
 
   const removePromoCode = () => {
     setPromoCode('');
-    pushToast('Promo Code Removed', undefined, 'info');
+    pushToast('Promo Code Removed', undefined, 'info', 'promo');
   };
 
   const addOrder = (order: OrderRecord) => {

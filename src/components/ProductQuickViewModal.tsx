@@ -78,8 +78,8 @@ export const ProductQuickViewModal: React.FC = () => {
   const isCustomStitched =
     Boolean(selectedSize) &&
     Boolean(product.sizeLeadTime?.[selectedSize]?.toLowerCase().includes('stitched'));
-  const extraMin = isCustomStitched ? 5 : 0;
-  const extraMax = isCustomStitched ? 7 : 0;
+  const dispatchMin = isCustomStitched ? 5 : 1;
+  const dispatchMax = isCustomStitched ? 7 : 2;
   const isWishlisted = wishlist.includes(product.id);
   const discount = getDiscountPercent(activeUnitPrice, product.originalPricePKR);
   const relatedProducts = products
@@ -218,7 +218,7 @@ export const ProductQuickViewModal: React.FC = () => {
                 </select>
               </div>
               <p className="text-xs text-[#0B5D3B] font-medium">
-                {`${getEstimatedDateRange(cityEst.minDays + extraMin, cityEst.maxDays + extraMax)} (${isCustomStitched ? 'Includes 5–7d stitching + ' : ''}${cityEst.label})`}
+                {`${getEstimatedDateRange(dispatchMin + cityEst.minDays, dispatchMax + cityEst.maxDays)} (${isCustomStitched ? '5–7 w.d. stitching + ' : '1–2 w.d. dispatch + '}${cityEst.minDays}–${cityEst.maxDays} w.d. transit)`}
               </p>
             </div>
 
@@ -603,6 +603,9 @@ export const ProductQuickViewModal: React.FC = () => {
                   >
                     <p className="text-xs font-bold text-[#141A16]">
                       Verified Buyer Review
+                    </p>
+                    <p className="text-[11px] text-[#4A524C]">
+                      Reviews are checked against your Order ID &amp; mobile before publishing and may not appear immediately.
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <input

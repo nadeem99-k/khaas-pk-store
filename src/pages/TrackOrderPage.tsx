@@ -187,9 +187,14 @@ export const TrackOrderPage: React.FC = () => {
 
             {(() => {
               const est = CITY_DELIVERY_ESTIMATES[activeOrder.city] || DEFAULT_CITY_ESTIMATE;
+              const hasStitched = activeOrder.items.some((it) =>
+                it.size.toLowerCase().includes('stitched') && !it.size.toLowerCase().includes('unstitched')
+              );
+              const dMin = hasStitched ? 5 : 1;
+              const dMax = hasStitched ? 7 : 2;
               return (
                 <p className="text-xs font-semibold text-[#0B5D3B] bg-[#0B5D3B]/10 px-3.5 py-2 rounded-xl">
-                  {`Estimated Arrival for ${activeOrder.city}: ${getEstimatedDateRange(est.minDays, est.maxDays)} (${est.label})`}
+                  {`Estimated Arrival for ${activeOrder.city}: ${getEstimatedDateRange(dMin + est.minDays, dMax + est.maxDays)} (${dMin}–${dMax} working days dispatch + ${est.minDays}–${est.maxDays} working days transit)`}
                 </p>
               );
             })()}

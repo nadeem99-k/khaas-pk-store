@@ -28,7 +28,7 @@ export const WhatsAppWidget: React.FC = () => {
 
     setTimeout(() => {
       let reply =
-        `Assalam-o-Alaikum! Standard shipping is ${formatPrice(250, currency)} (free above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} post-discount).`;
+        `Assalam-o-Alaikum! Standard shipping is ${formatPrice(250, currency)} (free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount).`;
       if (trimmed.toLowerCase().includes('track')) {
         reply =
           orders.length > 0

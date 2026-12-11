@@ -32,6 +32,14 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 const VALID_CATEGORIES = new Set(CATEGORIES.map((c) => c.id));
 
+function RedirectTo({ to }: { to: string }) {
+  const { navigate } = useRouter();
+  useEffect(() => {
+    navigate(to, { replace: true });
+  }, [to, navigate]);
+  return null;
+}
+
 function PageRouterView() {
   const { pathname } = useRouter();
 
@@ -82,7 +90,10 @@ function PageRouterView() {
   if (pathname === '/refund-policy') {
     return <RefundPolicyPage />;
   }
-  if (pathname === '/privacy-policy' || pathname === '/privacy') {
+  if (pathname === '/privacy') {
+    return <RedirectTo to="/privacy-policy" />;
+  }
+  if (pathname === '/privacy-policy') {
     return <PrivacyPolicyPage />;
   }
   if (pathname === '/terms') {

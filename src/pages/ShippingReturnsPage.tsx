@@ -43,7 +43,7 @@ export const ShippingReturnsPage: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Shipping, Cash on Delivery & 7-Day Returns Policy | Khaas.pk"
-        description="Standard shipping Rs. 250 (free above Rs. 4,999 post-discount) via TCS & Leopards COD across Pakistan. Read our 7-day exchange, COD confirmation, and international DHL terms."
+        description="Standard shipping Rs. 250 (free on orders of Rs. 4,999 or more post-discount) via TCS & Leopards COD across Pakistan. Read our 7-day exchange, COD confirmation, and international inquiry terms."
         canonicalPath="/shipping-returns"
         jsonLd={[
           buildBreadcrumbJsonLd(breadcrumbs),
@@ -84,8 +84,8 @@ export const ShippingReturnsPage: React.FC = () => {
         {[
           {
             icon: <Truck className="w-5 h-5" />,
-            title: `Free Above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)}`,
-            desc: `Evaluated on post-discount subtotal; ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} flat shipping otherwise.`,
+            title: `Free ≥ ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)}`,
+            desc: `On orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more (post-discount); ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} flat shipping otherwise.`,
           },
           {
             icon: <Wallet className="w-5 h-5" />,
@@ -132,10 +132,10 @@ export const ShippingReturnsPage: React.FC = () => {
             >
               <div>
                 <span className="font-bold text-sm text-[#141A16]">{city}</span>
-                <p className="text-[11px] text-[#5C645E]">{info.label}</p>
+                <p className="text-[11px] text-[#4A524C]">{info.label}</p>
               </div>
               <span className="text-xs font-bold text-[#0B5D3B]">
-                {getEstimatedDateRange(info.minDays, info.maxDays)}
+                {getEstimatedDateRange(1 + info.minDays, 2 + info.maxDays)}
               </span>
             </div>
           ))}

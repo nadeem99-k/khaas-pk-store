@@ -118,4 +118,5 @@ export interface ToastMessage {
   title: string;
   subtitle?: string;
   type?: 'success' | 'info' | 'warning';
+  dedupeKey?: string;
 }

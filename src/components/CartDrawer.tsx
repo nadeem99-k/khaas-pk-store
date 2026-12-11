@@ -20,7 +20,7 @@ import {
   PROMO_CODES,
   STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
-import { formatPrice } from '../utils/currency';
+import { formatPrice, formatSelectedSizeLabel } from '../utils/currency';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -52,6 +52,7 @@ export const CartDrawer: React.FC = () => {
 
   if (!isCartOpen) return null;
 
+  const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
   const afterDiscount = Math.max(0, cartSubtotalPKR - discountPKR);
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - afterDiscount);
   const progressPct = Math.min(
@@ -97,8 +98,7 @@ export const CartDrawer: React.FC = () => {
             <div>
               <h2 className="font-bold text-base text-[#141A16]">Your Shopping Bag</h2>
               <p className="text-xs text-[#5C645E]">
-                {cart.reduce((s, i) => s + i.quantity, 0)} items • Standard shipping{' '}
-                {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)}
+                {`${totalQty} ${totalQty === 1 ? 'item' : 'items'} • Standard shipping ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)}`}
               </p>
             </div>
           </div>
@@ -119,12 +119,13 @@ export const CartDrawer: React.FC = () => {
               <Truck className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
               {remainingForFree === 0 ? (
                 <span className="text-[#0B5D3B]">
-                  Unlocked <strong>FREE Nationwide Delivery</strong> (post-discount total ≥{' '}
-                  {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})!
+                  Unlocked <strong>FREE Standard Delivery</strong> (orders of{' '}
+                  {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more after discounts)!
                 </span>
               ) : (
                 <span>
-                  Add <strong>{formatPrice(remainingForFree, currency)}</strong> more (after discounts) for Free Delivery — otherwise{' '}
+                  Add <strong>{formatPrice(remainingForFree, currency)}</strong> more for Free Delivery on orders of{' '}
+                  {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more — otherwise{' '}
                   {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} flat nationwide
                 </span>
               )}
@@ -202,7 +203,7 @@ export const CartDrawer: React.FC = () => {
                     </div>
 
                     <p className="text-xs text-[#5C645E] mt-0.5">
-                      {item.selectedSize} • {item.selectedColor}
+                      {`${formatSelectedSizeLabel(item.product, item.selectedSize)} • ${item.selectedColor}`}
                     </p>
 
                     <div className="flex items-center justify-between mt-3">
@@ -270,8 +271,8 @@ export const CartDrawer: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-[11px] text-[#5C645E] mt-0.5">
-                      Emerald-gold sleeve &amp; handwritten card. Fee: {formatPrice(GIFT_WRAP_FEE_PKR, currency)} (free above{' '}
-                      {formatPrice(GIFT_WRAP_FREE_THRESHOLD_PKR, currency)}).
+                      Emerald-gold sleeve &amp; handwritten card. Fee: {formatPrice(GIFT_WRAP_FEE_PKR, currency)} (free on orders of{' '}
+                      {formatPrice(GIFT_WRAP_FREE_THRESHOLD_PKR, currency)} or more).
                     </p>
                   </div>
                 </label>
@@ -292,9 +293,7 @@ export const CartDrawer: React.FC = () => {
               {upsellItems.length > 0 && (
                 <div className="rounded-2xl bg-[#F4F0E6] border border-[#E7E0D0] p-3.5 space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A524C]">
-                    {remainingForFree > 0
-                      ? `Pair Another Item for Free Delivery (Above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})`
-                      : 'Pair With Your Order'}
+                    Pairs Well With Your Bag
                   </p>
                   {upsellItems.map((u) => (
                     <div

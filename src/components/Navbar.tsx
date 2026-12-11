@@ -151,8 +151,8 @@ export const Navbar: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2 font-medium min-w-0">
             <Truck className="w-3.5 h-3.5 text-[#F4C465] shrink-0" />
             <span className="truncate">
-              Free Delivery above{' '}
-              <strong>{formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)}</strong> • Nationwide COD via TCS &amp; Leopards
+              Free Delivery on orders of{' '}
+              <strong>{formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)}</strong> or more • Nationwide COD via TCS &amp; Leopards
             </span>
           </div>
           <div className="hidden md:flex items-center gap-3 text-emerald-100 shrink-0">
