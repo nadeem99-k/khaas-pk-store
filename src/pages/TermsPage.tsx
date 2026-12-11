@@ -39,7 +39,7 @@ export const TermsPage: React.FC = () => {
         <section className="space-y-2 text-sm text-[#323A34] leading-relaxed">
           <h2 className="font-bold text-base text-[#141A16]">2. Cash on Delivery (COD) Confirmation</h2>
           <p>
-            COD is available nationwide up to a maximum order value of Rs. 35,000. Orders above Rs. 35,000 require advance payment via JazzCash, Easypaisa, Raast IBFT, or Card. All COD orders are confirmed via phone call or WhatsApp within 2 business hours prior to dispatch.
+            COD is available nationwide up to a maximum order value of Rs. 35,000. Orders above Rs. 35,000 require advance payment via JazzCash, Easypaisa, or Raast IBFT. All COD orders are confirmed via phone call or WhatsApp within 2 business hours prior to dispatch.
           </p>
         </section>
 

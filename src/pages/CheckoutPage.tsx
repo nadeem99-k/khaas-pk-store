@@ -3,7 +3,6 @@ import {
   MapPin,
   Truck,
   Wallet,
-  CreditCard,
   Smartphone,
   Building2,
   CheckCircle2,
@@ -18,7 +17,9 @@ import {
 import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
 import {
+  CITY_DELIVERY_ESTIMATES,
   COD_MAX_LIMIT_PKR,
+  DEFAULT_CITY_ESTIMATE,
   FREE_DELIVERY_THRESHOLD_PKR,
   GIFT_WRAP_FEE_PKR,
   GIFT_WRAP_FREE_THRESHOLD_PKR,
@@ -28,7 +29,7 @@ import {
   STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
 import { DeliveryMethod, OrderRecord, PaymentMethod } from '../types';
-import { formatPrice } from '../utils/currency';
+import { formatPrice, getEstimatedDateRange } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 
@@ -103,13 +104,22 @@ export const CheckoutPage: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [walletNumber, setWalletNumber] = useState('');
   const [paymentProofRef, setPaymentProofRef] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvc, setCardCvc] = useState('');
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
 
   const resolvedCity = city === 'Other City / Town' ? customCity.trim() : city;
   const isMetroCity = METRO_SAME_DAY_CITIES.includes(resolvedCity);
+  const cityEst = CITY_DELIVERY_ESTIMATES[resolvedCity] || DEFAULT_CITY_ESTIMATE;
+  const hasCustomStitchedItem = cart.some(
+    (item) =>
+      item.product.sizeLeadTime?.[item.selectedSize]?.toLowerCase().includes('stitched') ?? false
+  );
+  const extraMin = hasCustomStitchedItem ? 5 : 0;
+  const extraMax = hasCustomStitchedItem ? 7 : 0;
+  const standardDateRange = getEstimatedDateRange(
+    cityEst.minDays + extraMin,
+    cityEst.maxDays + extraMax
+  );
+  const expressDateRange = getEstimatedDateRange(1 + extraMin, 2 + extraMax);
   const netSubtotal = Math.max(0, cartSubtotalPKR - discountPKR);
   const isFreeGiftWrap = netSubtotal >= GIFT_WRAP_FREE_THRESHOLD_PKR;
   const giftWrapFeePKR = giftWrap ? (isFreeGiftWrap ? 0 : GIFT_WRAP_FEE_PKR) : 0;
@@ -190,27 +200,12 @@ export const CheckoutPage: React.FC = () => {
       setFormError('Please enter your 11-digit mobile wallet number (03XX-XXXXXXX).');
       return;
     }
-    if (paymentMethod === 'card') {
-      const digits = cardNumber.replace(/\D/g, '');
-      if (digits.length < 12) {
-        setFormError('Please enter a valid card number.');
-        return;
-      }
-      if (!/^\d{2}\s*\/\s*\d{2}$/.test(cardExpiry.trim())) {
-        setFormError('Please enter card expiry in MM / YY format.');
-        return;
-      }
-      if (!/^\d{3,4}$/.test(cardCvc.trim())) {
-        setFormError('Please enter a valid 3 or 4 digit CVC.');
-        return;
-      }
-    }
     setFormError('');
 
     const orderNum = `KHS-${Math.floor(2000 + Math.random() * 7999)}`;
     const courier =
       deliveryMethod === 'express'
-        ? 'TCS Same-Day / Express'
+        ? 'TCS Express'
         : resolvedCity === 'Peshawar' || resolvedCity === 'Karachi'
         ? 'Leopards Courier COD'
         : 'TCS Express Pakistan';
@@ -485,6 +480,9 @@ export const CheckoutPage: React.FC = () => {
                         placeholder="e.g. Attock, Kharian, Swabi, Taxila..."
                         className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
                       />
+                      <p className="text-[11px] text-[#4A524C] mt-1">
+                        Standard {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} nationwide rate; courier serviceability is confirmed during your COD verification call.
+                      </p>
                     </div>
                   )}
 
@@ -549,6 +547,12 @@ export const CheckoutPage: React.FC = () => {
                     Select Courier Speed for {resolvedCity}, {province}
                   </div>
 
+                  {hasCustomStitchedItem && (
+                    <p className="text-xs font-semibold text-[#0B5D3B] bg-[#0B5D3B]/10 px-3.5 py-2 rounded-xl">
+                      Your order includes custom-stitched apparel (+5–7 working days preparation before courier dispatch).
+                    </p>
+                  )}
+
                   <div className="grid sm:grid-cols-2 gap-3.5">
                     <button
                       type="button"
@@ -567,8 +571,8 @@ export const CheckoutPage: React.FC = () => {
                           {standardFee === 0 ? 'FREE' : formatPrice(standardFee, currency)}
                         </span>
                       </div>
-                      <p className="text-xs text-[#5C645E] mt-1">
-                        2–5 working days nationwide • Free above{' '}
+                      <p className="text-xs text-[#4A524C] mt-1">
+                        Est. arrival: <strong>{standardDateRange}</strong> • Free above{' '}
                         {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} post-discount.
                       </p>
                     </button>
@@ -584,16 +588,14 @@ export const CheckoutPage: React.FC = () => {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-sm text-[#141A16]">
-                          {isMetroCity ? 'Same-Day / Next-Day Rider' : 'Air Express Priority'}
+                          {isMetroCity ? 'Metro Express (1–2 Days)' : 'Air Express Priority'}
                         </span>
                         <span className="text-sm font-extrabold text-[#141A16]">
                           {formatPrice(expressFee, currency)}
                         </span>
                       </div>
-                      <p className="text-xs text-[#5C645E] mt-1">
-                        {isMetroCity
-                          ? `Priority Khaas courier in ${resolvedCity} within 6–24 hours.`
-                          : `Overnight air dispatch to ${resolvedCity} (1–2 working days).`}
+                      <p className="text-xs text-[#4A524C] mt-1">
+                        Est. arrival: <strong>{expressDateRange}</strong> via priority dispatch to {resolvedCity}.
                       </p>
                     </button>
                   </div>
@@ -663,12 +665,6 @@ export const CheckoutPage: React.FC = () => {
                         title: 'Raast / Meezan Bank IBFT',
                         desc: 'Instant zero-fee Raast or IBAN transfer before dispatch.',
                         icon: <Building2 className="w-5 h-5 text-[#85580A]" />,
-                      },
-                      {
-                        id: 'card' as PaymentMethod,
-                        title: 'Debit / Credit Card',
-                        desc: 'Visa, Mastercard & PayPak cards.',
-                        icon: <CreditCard className="w-5 h-5 text-[#141A16]" />,
                       },
                     ].map((opt) => (
                       <button
@@ -747,35 +743,6 @@ export const CheckoutPage: React.FC = () => {
                         onChange={(e) => setPaymentProofRef(e.target.value)}
                         placeholder="IBFT / Raast Reference ID (or share screenshot via WhatsApp after)"
                         className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
-                      />
-                    </div>
-                  )}
-
-                  {paymentMethod === 'card' && (
-                    <div className="rounded-2xl bg-[#FAF8F3] border border-[#DED6C4] p-4 grid sm:grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        maxLength={19}
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(e.target.value)}
-                        placeholder="•••• •••• •••• ••••"
-                        className="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={7}
-                        value={cardExpiry}
-                        onChange={(e) => setCardExpiry(e.target.value)}
-                        placeholder="MM / YY"
-                        className="px-3.5 py-2.5 rounded-xl bg-white border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
-                      />
-                      <input
-                        type="text"
-                        maxLength={4}
-                        value={cardCvc}
-                        onChange={(e) => setCardCvc(e.target.value)}
-                        placeholder="CVC"
-                        className="px-3.5 py-2.5 rounded-xl bg-white border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
                       />
                     </div>
                   )}

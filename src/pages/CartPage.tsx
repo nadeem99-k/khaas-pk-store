@@ -60,13 +60,8 @@ export const CartPage: React.FC = () => {
 
   const cartIds = new Set(cart.map((c) => c.product.id));
   const upsellItems = products
-    .filter((p) => !cartIds.has(p.id) && p.stock > 0 && p.sizes.length === 1)
-    .sort((a, b) => {
-      if (remainingForFree > 0) {
-        return Math.abs(a.pricePKR - remainingForFree) - Math.abs(b.pricePKR - remainingForFree);
-      }
-      return a.pricePKR - b.pricePKR;
-    })
+    .filter((p) => !cartIds.has(p.id) && p.stock > 0)
+    .sort((a, b) => a.pricePKR - b.pricePKR)
     .slice(0, 3);
 
   const handleApplyPromo = (e: React.FormEvent) => {
@@ -275,12 +270,12 @@ export const CartPage: React.FC = () => {
               )}
             </div>
 
-            {/* Gap-filling Cross-Sell */}
+            {/* Complementary Add-ons */}
             {upsellItems.length > 0 && (
               <div className="rounded-2xl bg-[#F4F0E6] border border-[#E7E0D0] p-4 space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#5C645E]">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#4A524C]">
                   {remainingForFree > 0
-                    ? `Bridge Your ${formatPrice(remainingForFree, currency)} Free-Delivery Gap`
+                    ? `Pair Another Item to Unlock Free Delivery (Above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})`
                     : 'Complete Your Pakistani Parcel'}
                 </p>
                 <div className="grid sm:grid-cols-3 gap-2.5">
@@ -300,13 +295,22 @@ export const CartPage: React.FC = () => {
                           {formatPrice(u.pricePKR, currency)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => addToCart(u)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#141A16] hover:bg-[#0B5D3B] text-white text-[11px] font-bold cursor-pointer shrink-0"
-                      >
-                        + Add
-                      </button>
+                      {u.sizes.length === 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => addToCart(u)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#141A16] hover:bg-[#0B5D3B] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                        >
+                          + Add
+                        </button>
+                      ) : (
+                        <Link
+                          to={`/product/${u.slug}`}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#141A16] hover:bg-[#0B5D3B] text-white text-[11px] font-bold shrink-0"
+                        >
+                          Select
+                        </Link>
+                      )}
                     </div>
                   ))}
                 </div>

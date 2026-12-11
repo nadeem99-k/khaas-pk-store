@@ -25,8 +25,12 @@ export const BundlesPage: React.FC = () => {
   const getItemChoice = (bundleId: string, prod: Product) => {
     const key = `${bundleId}:${prod.id}`;
     const saved = selections[key];
+    const requiresExplicitApparelSize =
+      prod.category === 'fashion' || prod.category === 'footwear';
     return {
-      size: saved?.size ?? (prod.sizes.length === 1 ? prod.sizes[0] : ''),
+      size:
+        saved?.size ??
+        (!requiresExplicitApparelSize || prod.sizes.length === 1 ? prod.sizes[0] : ''),
       color: saved?.color ?? (prod.colors[0]?.label || 'Standard'),
     };
   };
@@ -148,7 +152,7 @@ export const BundlesPage: React.FC = () => {
                         <img
                           src={prod.image}
                           alt={prod.name}
-                          loading="lazy"
+                          loading="eager"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </div>
@@ -194,7 +198,8 @@ export const BundlesPage: React.FC = () => {
                             aria-label={`Select size for ${prod.name}`}
                             className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DED6C4] text-[11px] font-semibold outline-none focus:border-[#0B5D3B]"
                           >
-                            {prod.sizes.length > 1 && <option value="">Select Size *</option>}
+                            {(prod.category === 'fashion' || prod.category === 'footwear') &&
+                              prod.sizes.length > 1 && <option value="">Select Size *</option>}
                             {prod.sizes.map((s) => {
                               const st = getSizeStock(prod, s);
                               return (

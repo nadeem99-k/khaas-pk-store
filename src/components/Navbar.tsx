@@ -391,7 +391,15 @@ export const Navbar: React.FC = () => {
               className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full hover:bg-[#EFEAE0] text-[#141A16] transition-colors"
               aria-label="Wishlist"
             >
-              <Heart className={`w-5 h-5 ${isActive('/wishlist') ? 'fill-[#B42318] text-[#B42318]' : ''}`} />
+              <Heart
+                className={`w-5 h-5 ${
+                  wishlist.length > 0 && isActive('/wishlist')
+                    ? 'fill-[#B42318] text-[#B42318]'
+                    : isActive('/wishlist')
+                    ? 'text-[#B42318]'
+                    : ''
+                }`}
+              />
               {wishlist.length > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C8922A] text-white text-[10px] font-bold flex items-center justify-center">
                   {wishlist.length}

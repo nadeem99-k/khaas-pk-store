@@ -127,10 +127,8 @@ export const Footer: React.FC = () => {
                 'JazzCash',
                 'Easypaisa',
                 'Raast IBFT',
-                'Visa / Mastercard',
                 'TCS Express',
                 'Leopards COD',
-                'DHL International',
               ].map((badge) => (
                 <span
                   key={badge}

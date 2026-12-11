@@ -82,7 +82,7 @@ function PageRouterView() {
   if (pathname === '/refund-policy') {
     return <RefundPolicyPage />;
   }
-  if (pathname === '/privacy-policy') {
+  if (pathname === '/privacy-policy' || pathname === '/privacy') {
     return <PrivacyPolicyPage />;
   }
   if (pathname === '/terms') {

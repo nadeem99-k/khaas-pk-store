@@ -94,6 +94,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
   const [revComment, setRevComment] = useState('');
   const [revOrderId, setRevOrderId] = useState('');
   const [revPhone, setRevPhone] = useState('');
+  const [revError, setRevError] = useState('');
 
   useEffect(() => {
     if (product) {
@@ -157,7 +158,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
   const discount = getDiscountPercent(activeUnitPricePKR, product.originalPricePKR);
   const freeGapPKR = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - activeUnitPricePKR);
   const cityEst = CITY_DELIVERY_ESTIMATES[etaCity] || DEFAULT_CITY_ESTIMATE;
-  const dateRangeText = getEstimatedDateRange(cityEst.minDays, cityEst.maxDays);
+  const isCustomStitched =
+    Boolean(selectedSize) &&
+    Boolean(product.sizeLeadTime?.[selectedSize]?.toLowerCase().includes('stitched'));
+  const extraMinDays = isCustomStitched ? 5 : 0;
+  const extraMaxDays = isCustomStitched ? 7 : 0;
+  const dateRangeText = getEstimatedDateRange(
+    cityEst.minDays + extraMinDays,
+    cityEst.maxDays + extraMaxDays
+  );
 
   const relatedProducts = products
     .filter((p) => p.id !== product.id && p.stock > 0)
@@ -222,14 +231,24 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
 
   const handleSubmitReview = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!revName.trim() || !revComment.trim()) return;
+    if (!revName.trim() || !revComment.trim() || !revOrderId.trim() || !revPhone.trim()) {
+      setRevError('Please enter your name, review, Order ID, and registered mobile number.');
+      return;
+    }
     const isVerified = verifyOrderForReview(product.id, revOrderId, revPhone);
+    if (!isVerified) {
+      setRevError(
+        'No matching order found for this product. Verified reviews require a valid Order ID and matching mobile number.'
+      );
+      return;
+    }
+    setRevError('');
     addProductReview(product.id, {
       author: revName.trim(),
       city: revCity,
       rating: revRating,
       comment: revComment.trim(),
-      verified: isVerified,
+      verified: true,
     });
     setRevName('');
     setRevComment('');
@@ -686,7 +705,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                 </select>
               </div>
               <p className="text-xs text-[#0B5D3B] font-semibold">
-                {`Order today → Estimated arrival: ${dateRangeText} (${cityEst.label})`}
+                {isCustomStitched
+                  ? `Order today → Estimated arrival: ${dateRangeText} (includes 5–7 working days custom stitching + ${cityEst.label})`
+                  : `Order today → Estimated arrival: ${dateRangeText} (${cityEst.label})`}
               </p>
               <p className="text-[11px] text-[#5C645E]">
                 {`Standard delivery fee: ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} • Free above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} (post-discount total).`}
@@ -929,26 +950,39 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                     </select>
                   </div>
 
-                  {/* Optional Order Verification */}
+                  {/* Mandatory Order Verification */}
                   <div className="grid sm:grid-cols-2 gap-2.5">
                     <input
                       type="text"
+                      required
                       value={revOrderId}
-                      onChange={(e) => setRevOrderId(e.target.value)}
-                      placeholder="Order ID (for Verified badge)"
+                      onChange={(e) => {
+                        setRevOrderId(e.target.value);
+                        setRevError('');
+                      }}
+                      placeholder="Order ID (e.g. KHS-XXXX) *"
                       className="px-3 py-2 rounded-xl bg-white border border-[#DED6C4] text-xs uppercase outline-none focus:border-[#0B5D3B]"
                     />
                     <input
                       type="tel"
+                      required
                       value={revPhone}
-                      onChange={(e) => setRevPhone(e.target.value)}
-                      placeholder="Order Mobile (03XX-...)"
+                      onChange={(e) => {
+                        setRevPhone(e.target.value);
+                        setRevError('');
+                      }}
+                      placeholder="Order Mobile (03XX-...) *"
                       className="px-3 py-2 rounded-xl bg-white border border-[#DED6C4] text-xs outline-none focus:border-[#0B5D3B]"
                     />
                   </div>
-                  <p className="text-[11px] text-[#5C645E]">
-                    Only reviews matched to a placed order for this item receive the Verified Buyer badge.
+                  <p className="text-[11px] text-[#4A524C]">
+                    Verified Buyer Reviews Only: your Order ID and mobile number must match a placed order for this item.
                   </p>
+                  {revError && (
+                    <p className="text-xs font-semibold text-[#B42318] bg-[#B42318]/10 px-3 py-2 rounded-xl">
+                      {revError}
+                    </p>
+                  )}
 
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs text-[#5C645E] font-medium mr-1">Rating:</span>

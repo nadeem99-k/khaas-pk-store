@@ -19,9 +19,9 @@ export const DEFAULT_CITY_ESTIMATE: CityEstimate = {
 };
 
 export const CITY_DELIVERY_ESTIMATES: Record<string, CityEstimate> = {
-  Lahore: { label: 'Same-Day / Next-Day Rider (TCS / Khaas)', minDays: 1, maxDays: 2 },
+  Lahore: { label: 'Metro Express / TCS / Leopards', minDays: 1, maxDays: 2 },
   Karachi: { label: 'TCS Express / Leopards COD', minDays: 1, maxDays: 2 },
-  Islamabad: { label: 'Same-Day Cutoff 2 PM / Next-Day', minDays: 1, maxDays: 2 },
+  Islamabad: { label: 'Metro Express / TCS COD', minDays: 1, maxDays: 2 },
   Rawalpindi: { label: 'TCS Express / Leopards COD', minDays: 1, maxDays: 2 },
   Multan: { label: 'TCS Overland Express', minDays: 2, maxDays: 3 },
   Peshawar: { label: 'Leopards / TCS Courier COD', minDays: 2, maxDays: 3 },

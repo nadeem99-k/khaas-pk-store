@@ -26,8 +26,8 @@ const FAQS = [
     a: 'If an item arrives damaged or incorrect, message us within 48 hours for free reverse pickup and a full refund (within 5–7 working days via IBFT/JazzCash/Easypaisa/Card) or free replacement. For 7-day voluntary size exchanges (unworn, tags intact), a Rs. 250 courier pickup fee applies. Attar & unsealed gourmet items are excluded for hygiene unless damaged in transit.',
   },
   {
-    q: 'Do you ship internationally and what currency is charged?',
-    a: `Yes, we ship worldwide via DHL Express (estimated 5–8 working days; flat international courier quotes from PKR 6,500 by weight, with any destination import duties/VAT paid by the recipient). All orders are billed in PKR; the USD toggle uses a reference rate of 1 USD = Rs. ${USD_RATE}.`,
+    q: 'Do you offer international shipping and what currency is charged?',
+    a: `Currently checkout serves all cities across Pakistan in PKR. Overseas inquiries (UK, UAE, US) are handled individually via WhatsApp concierge quotes; destination duties/VAT are paid by the recipient. When USD display is toggled, prices convert at the reference rate of 1 USD = Rs. ${USD_RATE}.`,
   },
 ];
 
@@ -99,8 +99,8 @@ export const ShippingReturnsPage: React.FC = () => {
           },
           {
             icon: <Globe className="w-5 h-5" />,
-            title: 'Worldwide DHL',
-            desc: '5–8 working days from Lahore; destination customs duties paid by buyer.',
+            title: 'Overseas Inquiries',
+            desc: 'Custom international courier quotes arranged via WhatsApp concierge.',
           },
         ].map((card) => (
           <div

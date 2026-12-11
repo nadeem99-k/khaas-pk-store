@@ -30,6 +30,7 @@ export const ProductQuickViewModal: React.FC = () => {
     addToCart,
     wishlist,
     toggleWishlist,
+    verifyOrderForReview,
     addProductReview,
     products,
     pushToast,
@@ -53,6 +54,9 @@ export const ProductQuickViewModal: React.FC = () => {
   const [revCity, setRevCity] = useState('Lahore');
   const [revRating, setRevRating] = useState(5);
   const [revComment, setRevComment] = useState('');
+  const [revOrderId, setRevOrderId] = useState('');
+  const [revPhone, setRevPhone] = useState('');
+  const [revErr, setRevErr] = useState('');
 
   useEffect(() => {
     if (product) {
@@ -71,6 +75,11 @@ export const ProductQuickViewModal: React.FC = () => {
   const activeUnitPrice = getVariantPricePKR(product, selectedSize);
   const activeStock = selectedSize ? getSizeStock(product, selectedSize) : product.stock;
   const cityEst = CITY_DELIVERY_ESTIMATES[etaCity] || DEFAULT_CITY_ESTIMATE;
+  const isCustomStitched =
+    Boolean(selectedSize) &&
+    Boolean(product.sizeLeadTime?.[selectedSize]?.toLowerCase().includes('stitched'));
+  const extraMin = isCustomStitched ? 5 : 0;
+  const extraMax = isCustomStitched ? 7 : 0;
   const isWishlisted = wishlist.includes(product.id);
   const discount = getDiscountPercent(activeUnitPrice, product.originalPricePKR);
   const relatedProducts = products
@@ -84,16 +93,26 @@ export const ProductQuickViewModal: React.FC = () => {
 
   const handleSubmitReview = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!revName.trim() || !revComment.trim()) return;
+    if (!revName.trim() || !revComment.trim() || !revOrderId.trim() || !revPhone.trim()) {
+      setRevErr('Enter your name, review, Order ID, and order mobile number.');
+      return;
+    }
+    if (!verifyOrderForReview(product.id, revOrderId, revPhone)) {
+      setRevErr('Order ID & mobile must match a placed order for this product.');
+      return;
+    }
+    setRevErr('');
     addProductReview(product.id, {
       author: revName.trim(),
       city: revCity,
       rating: revRating,
       comment: revComment.trim(),
-      verified: false,
+      verified: true,
     });
     setRevName('');
     setRevComment('');
+    setRevOrderId('');
+    setRevPhone('');
     setRevRating(5);
   };
 
@@ -199,7 +218,7 @@ export const ProductQuickViewModal: React.FC = () => {
                 </select>
               </div>
               <p className="text-xs text-[#0B5D3B] font-medium">
-                {`${getEstimatedDateRange(cityEst.minDays, cityEst.maxDays)} (${cityEst.label}) • COD Available`}
+                {`${getEstimatedDateRange(cityEst.minDays + extraMin, cityEst.maxDays + extraMax)} (${isCustomStitched ? 'Includes 5–7d stitching + ' : ''}${cityEst.label})`}
               </p>
             </div>
 
@@ -583,7 +602,7 @@ export const ProductQuickViewModal: React.FC = () => {
                     className="rounded-2xl bg-white border border-[#E7E0D0] p-3.5 space-y-2.5"
                   >
                     <p className="text-xs font-bold text-[#141A16]">
-                      Add Your Review
+                      Verified Buyer Review
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -591,7 +610,7 @@ export const ProductQuickViewModal: React.FC = () => {
                         required
                         value={revName}
                         onChange={(e) => setRevName(e.target.value)}
-                        placeholder="Your name (e.g. Ali Raza)"
+                        placeholder="Your name *"
                         className="px-3 py-1.5 rounded-lg bg-[#FAF8F3] border border-[#DED6C4] text-xs outline-none focus:border-[#0B5D3B]"
                       />
                       <select
@@ -605,7 +624,30 @@ export const ProductQuickViewModal: React.FC = () => {
                           </option>
                         ))}
                       </select>
+                      <input
+                        type="text"
+                        required
+                        value={revOrderId}
+                        onChange={(e) => {
+                          setRevOrderId(e.target.value);
+                          setRevErr('');
+                        }}
+                        placeholder="Order ID (KHS-XXXX) *"
+                        className="px-3 py-1.5 rounded-lg bg-[#FAF8F3] border border-[#DED6C4] text-xs uppercase outline-none focus:border-[#0B5D3B]"
+                      />
+                      <input
+                        type="tel"
+                        required
+                        value={revPhone}
+                        onChange={(e) => {
+                          setRevPhone(e.target.value);
+                          setRevErr('');
+                        }}
+                        placeholder="Order Mobile *"
+                        className="px-3 py-1.5 rounded-lg bg-[#FAF8F3] border border-[#DED6C4] text-xs outline-none focus:border-[#0B5D3B]"
+                      />
                     </div>
+                    {revErr && <p className="text-[11px] font-semibold text-[#B42318]">{revErr}</p>}
                     <div className="flex items-center gap-2 text-xs">
                       <span className="text-[#5C645E]">Rating:</span>
                       {[1, 2, 3, 4, 5].map((num) => (

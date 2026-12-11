@@ -15,7 +15,6 @@ import {
   Sparkles,
   Coffee,
   Flame,
-  Clock,
   ShoppingBag,
   Gift,
   Mail,
@@ -41,16 +40,6 @@ const CATEGORY_ICONS: Record<CategoryId, React.ReactNode> = {
   gourmet: <Coffee className="w-5 h-5" />,
 };
 
-function getSecondsUntilPktMidnight(): number {
-  const pktOffsetMs = 5 * 60 * 60 * 1000;
-  const nowPkt = new Date(Date.now() + pktOffsetMs);
-  const secondsPassed =
-    nowPkt.getUTCHours() * 3600 +
-    nowPkt.getUTCMinutes() * 60 +
-    nowPkt.getUTCSeconds();
-  return Math.max(0, 86400 - secondsPassed);
-}
-
 export const HomePage: React.FC = () => {
   const { products, orders, currency, pushToast } = useStore();
 
@@ -58,7 +47,6 @@ export const HomePage: React.FC = () => {
     ['prod-1', 'prod-10', 'prod-11', 'prod-9'].includes(p.id)
   );
   const [spotIdx, setSpotIdx] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState<number>(() => getSecondsUntilPktMidnight());
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState<boolean>(() => {
     try {
@@ -75,13 +63,6 @@ export const HomePage: React.FC = () => {
     }, 5500);
     return () => clearInterval(timer);
   }, [spotlightList.length]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSecondsLeft(getSecondsUntilPktMidnight());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const spotlightProduct = spotlightList[spotIdx] || products[0];
   const flashProducts = products
@@ -107,10 +88,6 @@ export const HomePage: React.FC = () => {
       )
       .slice(0, 3);
   }, [products]);
-
-  const hours = String(Math.floor(secondsLeft / 3600)).padStart(2, '0');
-  const mins = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0');
-  const secs = String(secondsLeft % 60).padStart(2, '0');
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,16 +171,16 @@ export const HomePage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#141A16]">COD &amp; JazzCash</p>
-                    <p className="text-[11px] text-[#6B736C]">Easypaisa &amp; Raast</p>
+                    <p className="text-[11px] text-[#4A524C]">Easypaisa &amp; Raast</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#C8922A]/15 text-[#9C6C15] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#C8922A]/15 text-[#7A4F06] flex items-center justify-center shrink-0">
                     <Truck className="w-4 h-4" />
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#141A16]">TCS / Leopards</p>
-                    <p className="text-[11px] text-[#6B736C]">Same-day Metro</p>
+                    <p className="text-[11px] text-[#4A524C]">1–2 Days Metro</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -212,7 +189,7 @@ export const HomePage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#141A16]">7-Day Exchange</p>
-                    <p className="text-[11px] text-[#6B736C]">Workshop Sourced</p>
+                    <p className="text-[11px] text-[#4A524C]">Workshop Sourced</p>
                   </div>
                 </div>
               </div>
@@ -382,7 +359,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Daily PKT Midnight Deals Banner */}
+      {/* Seasonal & Small-Batch Drops */}
       {flashProducts.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
           <div className="rounded-3xl bg-gradient-to-br from-[#141A16] via-[#17281F] to-[#0B5D3B] text-white p-5 sm:p-8 shadow-xl relative overflow-hidden">
@@ -390,32 +367,20 @@ export const HomePage: React.FC = () => {
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C8922A]/20 border border-[#C8922A]/40 text-[#F4C465] text-xs font-bold uppercase tracking-wider mb-2">
                   <Flame className="w-3.5 h-3.5 fill-[#F4C465]" />
-                  Aaj Ki Khaas Offer • Today’s Deals
+                  Seasonal &amp; Small-Batch Drop
                 </div>
                 <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold">
                   Limited-Batch Pakistani Signatures
                 </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                <div className="flex items-center gap-1.5 text-xs text-emerald-100">
-                  <Clock className="w-4 h-4 text-[#F4C465]" />
-                  <span>Ends midnight PKT:</span>
-                </div>
-                <div className="flex items-center gap-1.5 font-mono text-xs sm:text-base font-bold">
-                  <span className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15">
-                    {hours}h
-                  </span>
-                  <span>:</span>
-                  <span className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15">
-                    {mins}m
-                  </span>
-                  <span>:</span>
-                  <span className="px-2.5 py-1.5 rounded-lg bg-[#C8922A] text-[#141A16]">
-                    {secs}s
-                  </span>
-                </div>
-              </div>
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white w-fit transition-colors"
+              >
+                <span>View Full Drop</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
             <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -632,6 +632,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const promoNote = promoCode ? promoEval.message : '';
   const discountPKR = bundleDiscountPKR + promoDiscountPKR;
 
+  // Automatically clear invalidated promo codes when cart drops below threshold or becomes ineligible
+  useEffect(() => {
+    if (promoCode && !promoEval.ok) {
+      setPromoCode('');
+      pushToast('Promo Removed', promoEval.message, 'info');
+    }
+  }, [promoCode, promoEval.ok, promoEval.message]);
+
   const applyPromoCode = (rawCode: string): PromoResult => {
     const result = evaluatePromoForCart(rawCode, cart, bundleDiscountPKR, usedPromos, currency);
     if (!result.ok) {

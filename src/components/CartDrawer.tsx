@@ -63,15 +63,9 @@ export const CartDrawer: React.FC = () => {
   const netSubtotal = afterDiscount + giftWrapFee;
 
   const cartIds = new Set(cart.map((c) => c.product.id));
-  // Suggest cross-sells closest to filling the remaining free-delivery gap (prioritizing single-size or affordable add-ons)
   const upsellItems = products
-    .filter((p) => !cartIds.has(p.id) && p.stock > 0 && p.sizes.length === 1)
-    .sort((a, b) => {
-      if (remainingForFree > 0) {
-        return Math.abs(a.pricePKR - remainingForFree) - Math.abs(b.pricePKR - remainingForFree);
-      }
-      return a.pricePKR - b.pricePKR;
-    })
+    .filter((p) => !cartIds.has(p.id) && p.stock > 0)
+    .sort((a, b) => a.pricePKR - b.pricePKR)
     .slice(0, 2);
 
   const handleApplyPromo = (e: React.FormEvent) => {
@@ -294,13 +288,13 @@ export const CartDrawer: React.FC = () => {
                 )}
               </div>
 
-              {/* Gap-filling Cross-Sell */}
+              {/* Complementary Add-ons */}
               {upsellItems.length > 0 && (
                 <div className="rounded-2xl bg-[#F4F0E6] border border-[#E7E0D0] p-3.5 space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#5C645E]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#4A524C]">
                     {remainingForFree > 0
-                      ? `Bridge Your ${formatPrice(remainingForFree, currency)} Free-Delivery Gap`
-                      : 'Complete Your Parcel'}
+                      ? `Pair Another Item for Free Delivery (Above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})`
+                      : 'Pair With Your Order'}
                   </p>
                   {upsellItems.map((u) => (
                     <div
@@ -318,13 +312,26 @@ export const CartDrawer: React.FC = () => {
                           {formatPrice(u.pricePKR, currency)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => addToCart(u)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#141A16] hover:bg-[#0B5D3B] text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        + Add
-                      </button>
+                      {u.sizes.length === 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => addToCart(u)}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#141A16] hover:bg-[#0B5D3B] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          + Add
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCartOpen(false);
+                            navigate(`/product/${u.slug}`);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#141A16] hover:bg-[#0B5D3B] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Select
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -13,7 +13,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { currency, wishlist, toggleWishlist, addToCart, setQuickViewProduct } = useStore();
   const { navigate } = useRouter();
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
-  const [imgLoaded, setImgLoaded] = useState(false);
 
   const activeVariant = product.colors[selectedColorIdx] || product.colors[0];
   const selectedColor = activeVariant?.label || 'Standard';
@@ -29,16 +28,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     <article className="group rounded-3xl bg-white border border-[#E7E0D0] overflow-hidden shadow-xs hover:shadow-xl hover:border-[#0B5D3B]/30 transition-all duration-300 flex flex-col">
       {/* Image Area */}
       <div className="relative aspect-square bg-[#EAE2D1] overflow-hidden">
-        {!imgLoaded && <div className="absolute inset-0 bg-[#EAE2D1] animate-pulse" />}
         <Link to={`/product/${product.slug}`} className="block w-full h-full">
           <img
             src={displayImage}
             alt={`${product.name} — ${selectedColor} crafted in ${product.originCity}`}
-            loading="lazy"
-            onLoad={() => setImgLoaded(true)}
-            className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${
-              imgLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
+            loading="eager"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
         </Link>
 
@@ -132,7 +127,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                   key={c.label}
                   type="button"
                   onClick={() => {
-                    setImgLoaded(false);
                     setSelectedColorIdx(idx);
                   }}
                   title={`Select ${c.label}`}
