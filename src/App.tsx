@@ -24,6 +24,10 @@ import { WishlistPage } from './pages/WishlistPage';
 import { ShippingReturnsPage } from './pages/ShippingReturnsPage';
 import { ContactPage } from './pages/ContactPage';
 import { AdminPage } from './pages/AdminPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { TermsPage } from './pages/TermsPage';
+import { RefundPolicyPage } from './pages/RefundPolicyPage';
+import { AboutPage } from './pages/AboutPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const VALID_CATEGORIES = new Set(CATEGORIES.map((c) => c.id));
@@ -36,6 +40,9 @@ function PageRouterView() {
   }
   if (pathname === '/shop') {
     return <ShopPage categoryParam="all" />;
+  }
+  if (pathname === '/shop/fragrance') {
+    return <ShopPage categoryParam="craft" />;
   }
   if (pathname.startsWith('/shop/')) {
     const seg = pathname.slice('/shop/'.length);
@@ -71,6 +78,18 @@ function PageRouterView() {
   }
   if (pathname === '/shipping-returns') {
     return <ShippingReturnsPage />;
+  }
+  if (pathname === '/refund-policy') {
+    return <RefundPolicyPage />;
+  }
+  if (pathname === '/privacy-policy') {
+    return <PrivacyPolicyPage />;
+  }
+  if (pathname === '/terms') {
+    return <TermsPage />;
+  }
+  if (pathname === '/about') {
+    return <AboutPage />;
   }
   if (pathname === '/contact') {
     return <ContactPage />;

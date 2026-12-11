@@ -16,7 +16,7 @@ import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
 
-type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'popular';
+type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 interface ShopPageProps {
   categoryParam?: CategoryId;
@@ -75,10 +75,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
         return [...list].sort((a, b) => a.pricePKR - b.pricePKR);
       case 'price-desc':
         return [...list].sort((a, b) => b.pricePKR - a.pricePKR);
-      case 'rating':
-        return [...list].sort((a, b) => b.rating - a.rating);
-      case 'popular':
-        return [...list].sort((a, b) => b.soldCount - a.soldCount);
       default:
         return list;
     }
@@ -175,8 +171,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
             aria-label="Sort products"
           >
             <option value="featured">Sort: Featured</option>
-            <option value="popular">Sort: Best Selling</option>
-            <option value="rating">Sort: Top Rated</option>
             <option value="price-asc">Price: Low to High</option>
             <option value="price-desc">Price: High to Low</option>
           </select>
@@ -319,20 +313,34 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
 
       {/* Product Grid */}
       {filteredProducts.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-[#E7E0D0] p-10 sm:p-12 text-center">
+        <div className="rounded-3xl bg-white border border-[#E7E0D0] p-10 sm:p-12 text-center space-y-4">
           <p className="font-serif-editorial text-2xl font-bold text-[#141A16]">
             No matching Pakistani crafts found
           </p>
-          <p className="text-sm text-[#6B736C] mt-1 mb-5">
-            Try clearing your search or widening your price range and city filter.
+          <p className="text-sm text-[#5C645E]">
+            Try a popular search below, or clear your price and city filters.
           </p>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="px-6 py-2.5 rounded-full bg-[#0B5D3B] text-white text-sm font-semibold hover:bg-[#08472D] transition-colors cursor-pointer"
-          >
-            Show All Products
-          </button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {['Kurta', 'Chappal', 'Lawn', 'Blue Pottery', 'Ajrak', 'Honey', 'Oud'].map((term) => (
+              <button
+                key={term}
+                type="button"
+                onClick={() => setSearchQuery(term)}
+                className="px-3.5 py-1.5 rounded-full bg-[#FAF8F3] border border-[#DED6C4] hover:border-[#0B5D3B] text-xs font-bold text-[#141A16] cursor-pointer"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+          <div>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-6 py-2.5 rounded-full bg-[#0B5D3B] text-white text-sm font-semibold hover:bg-[#08472D] transition-colors cursor-pointer"
+            >
+              Show All Products
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">

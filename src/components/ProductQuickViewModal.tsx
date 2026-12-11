@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useRouter } from '../context/RouterContext';
-import { CITY_DELIVERY_ESTIMATES, PAKISTAN_CITIES } from '../data/storeData';
-import { formatPrice, getDiscountPercent } from '../utils/currency';
+import { CITY_DELIVERY_ESTIMATES, DEFAULT_CITY_ESTIMATE, PAKISTAN_CITIES } from '../data/storeData';
+import { formatPrice, getDiscountPercent, getEstimatedDateRange, getSizeStock, getVariantPricePKR } from '../utils/currency';
 
 const ALL_REVIEW_CITIES = Array.from(new Set(Object.values(PAKISTAN_CITIES).flat())).sort();
 
@@ -46,6 +46,7 @@ export const ProductQuickViewModal: React.FC = () => {
   const [qty, setQty] = useState(1);
   const [etaCity, setEtaCity] = useState('Lahore');
   const [activeTab, setActiveTab] = useState<'details' | 'size' | 'reviews'>('details');
+  const [sizeErr, setSizeErr] = useState('');
 
   // New review form state
   const [revName, setRevName] = useState('');
@@ -55,17 +56,23 @@ export const ProductQuickViewModal: React.FC = () => {
 
   useEffect(() => {
     if (product) {
-      setSelectedSize(product.sizes[0]);
+      setSelectedSize(product.sizes.length === 1 ? product.sizes[0] : '');
       setSelectedColor(product.colors[0]?.label || 'Standard');
       setQty(1);
+      setSizeErr('');
       setActiveTab('details');
     }
   }, [product?.id]);
 
   if (!product) return null;
 
+  const activeVariant = product.colors.find((c) => c.label === selectedColor) || product.colors[0];
+  const displayImg = activeVariant?.images?.[0] || product.image;
+  const activeUnitPrice = getVariantPricePKR(product, selectedSize);
+  const activeStock = selectedSize ? getSizeStock(product, selectedSize) : product.stock;
+  const cityEst = CITY_DELIVERY_ESTIMATES[etaCity] || DEFAULT_CITY_ESTIMATE;
   const isWishlisted = wishlist.includes(product.id);
-  const discount = getDiscountPercent(product.pricePKR, product.originalPricePKR);
+  const discount = getDiscountPercent(activeUnitPrice, product.originalPricePKR);
   const relatedProducts = products
     .filter((p) => p.id !== product.id && p.stock > 0)
     .sort(
@@ -83,6 +90,7 @@ export const ProductQuickViewModal: React.FC = () => {
       city: revCity,
       rating: revRating,
       comment: revComment.trim(),
+      verified: false,
     });
     setRevName('');
     setRevComment('');
@@ -160,8 +168,8 @@ export const ProductQuickViewModal: React.FC = () => {
           <div className="md:col-span-5 space-y-3">
             <div className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-[#E7E0D0]">
               <img
-                src={product.image}
-                alt={product.name}
+                src={displayImg}
+                alt={`${product.name} (${selectedColor})`}
                 className="w-full h-full object-cover"
               />
               {discount && (
@@ -191,7 +199,7 @@ export const ProductQuickViewModal: React.FC = () => {
                 </select>
               </div>
               <p className="text-xs text-[#0B5D3B] font-medium">
-                {CITY_DELIVERY_ESTIMATES[etaCity]} • COD Available
+                {`${getEstimatedDateRange(cityEst.minDays, cityEst.maxDays)} (${cityEst.label}) • COD Available`}
               </p>
             </div>
 
@@ -322,26 +330,41 @@ export const ProductQuickViewModal: React.FC = () => {
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {product.sizes.map((size) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                      selectedSize === size
-                        ? 'bg-[#141A16] text-white border-[#141A16]'
-                        : 'bg-white text-[#141A16] border-[#DED6C4] hover:border-[#0B5D3B]'
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+                {product.sizes.map((size) => {
+                  const sStock = getSizeStock(product, size);
+                  const out = sStock <= 0;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      disabled={out}
+                      onClick={() => {
+                        setSelectedSize(size);
+                        setSizeErr('');
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                        out
+                          ? 'bg-[#F2EFE7] text-[#8E958F] border-[#E7E0D0] line-through cursor-not-allowed'
+                          : selectedSize === size
+                          ? 'bg-[#141A16] text-white border-[#141A16] cursor-pointer'
+                          : 'bg-white text-[#141A16] border-[#DED6C4] hover:border-[#0B5D3B] cursor-pointer'
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
               </div>
+              {sizeErr && (
+                <p className="text-xs font-semibold text-[#B42318] mt-2">{sizeErr}</p>
+              )}
             </div>
 
             {/* Quantity & Add to Bag */}
             <div className="flex flex-wrap items-center gap-3 mt-5">
               <div className="inline-flex items-center rounded-xl bg-white border border-[#DED6C4]">
                 <button
+                  type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   className="p-3 text-[#141A16] hover:bg-[#FAF8F3] rounded-l-xl cursor-pointer"
                   aria-label="Decrease quantity"
@@ -350,7 +373,8 @@ export const ProductQuickViewModal: React.FC = () => {
                 </button>
                 <span className="px-4 text-sm font-bold">{qty}</span>
                 <button
-                  onClick={() => setQty((q) => Math.min(Math.max(1, product.stock), q + 1))}
+                  type="button"
+                  onClick={() => setQty((q) => Math.min(Math.max(1, activeStock), q + 1))}
                   className="p-3 text-[#141A16] hover:bg-[#FAF8F3] rounded-r-xl cursor-pointer"
                   aria-label="Increase quantity"
                 >
@@ -359,16 +383,21 @@ export const ProductQuickViewModal: React.FC = () => {
               </div>
 
               <button
-                disabled={product.stock <= 0}
+                type="button"
+                disabled={activeStock <= 0}
                 onClick={() => {
-                  addToCart(product, selectedSize, selectedColor, qty);
-                  setQuickViewProduct(null);
+                  if (!selectedSize) {
+                    setSizeErr('Please select a size first.');
+                    return;
+                  }
+                  const ok = addToCart(product, selectedSize, selectedColor, qty);
+                  if (ok) setQuickViewProduct(null);
                 }}
                 className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-[#0B5D3B]/20 transition-all cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
-                {product.stock > 0
-                  ? `Add to Bag • ${formatPrice(product.pricePKR * qty, currency)}`
+                {activeStock > 0
+                  ? `Add to Bag • ${formatPrice(activeUnitPrice * qty, currency)}`
                   : 'Out of Stock'}
               </button>
 

@@ -37,12 +37,6 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://khaas.pk/shop/fragrance</loc>
-    <lastmod>2026-12-11</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
     <loc>https://khaas.pk/shop/gourmet</loc>
     <lastmod>2026-12-11</lastmod>
     <changefreq>weekly</changefreq>
@@ -61,6 +55,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://khaas.pk/about</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://khaas.pk/track-order</loc>
     <lastmod>2026-12-11</lastmod>
     <changefreq>monthly</changefreq>
@@ -70,7 +70,25 @@
     <loc>https://khaas.pk/shipping-returns</loc>
     <lastmod>2026-12-11</lastmod>
     <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://khaas.pk/refund-policy</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.65</priority>
+  </url>
+  <url>
+    <loc>https://khaas.pk/privacy-policy</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://khaas.pk/terms</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://khaas.pk/contact</loc>

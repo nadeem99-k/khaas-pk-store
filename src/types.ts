@@ -4,7 +4,6 @@ export type CategoryId =
   | 'footwear'
   | 'craft'
   | 'shawls'
-  | 'fragrance'
   | 'gourmet';
 
 export type CurrencyCode = 'PKR' | 'USD';
@@ -22,6 +21,7 @@ export interface ProductReview {
 export interface ProductVariant {
   label: string;
   hex?: string;
+  images?: string[];
 }
 
 export interface Product {
@@ -41,10 +41,14 @@ export interface Product {
   stock: number;
   soldCount: number;
   image: string;
-  badge?: 'Best Seller' | 'Flash Deal' | 'Handcrafted' | 'New Arrival' | 'Limited';
+  images: string[];
+  badge?: 'Seasonal Offer' | 'Handcrafted' | 'New Arrival' | 'Small Batch';
   codEligible: boolean;
   freeDelivery: boolean;
   sizes: string[];
+  sizeStock?: Record<string, number>;
+  sizePriceDeltaPKR?: Record<string, number>;
+  sizeLeadTime?: Record<string, string>;
   colors: ProductVariant[];
   shortDesc: string;
   description: string;
@@ -57,6 +61,7 @@ export interface CartItem {
   quantity: number;
   selectedSize: string;
   selectedColor: string;
+  unitPricePKR: number;
 }
 
 export type PaymentMethod = 'cod' | 'jazzcash' | 'easypaisa' | 'bank' | 'card';
@@ -74,6 +79,7 @@ export interface OrderRecord {
   address: string;
   landmark?: string;
   paymentMethod: PaymentMethod;
+  paymentProofNote?: string;
   deliveryMethod: DeliveryMethod;
   items: {
     productId: string;
@@ -92,7 +98,7 @@ export interface OrderRecord {
   giftWrap?: boolean;
   giftMessage?: string;
   giftWrapFeePKR?: number;
-  statusStep: number; // 0: Confirmed, 1: Packed, 2: Dispatched via TCS/Leopards, 3: Out for Delivery, 4: Delivered
+  statusStep: number; // 0: Confirmed, 1: Packed, 2: Dispatched, 3: Out for Delivery, 4: Delivered
   courier: string;
   trackingNumber: string;
 }

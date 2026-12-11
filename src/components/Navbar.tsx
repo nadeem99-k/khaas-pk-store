@@ -8,7 +8,6 @@ import {
   X,
   Globe,
   Truck,
-  Sparkles,
   ChevronDown,
   ChevronRight,
   Home,
@@ -20,8 +19,8 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
-import { CATEGORIES } from '../data/storeData';
-import { formatPrice } from '../utils/currency';
+import { CATEGORIES, FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
+import { formatPrice, USD_RATE } from '../utils/currency';
 
 export const Navbar: React.FC = () => {
   const {
@@ -33,7 +32,6 @@ export const Navbar: React.FC = () => {
     searchQuery,
     setSearchQuery,
     setIsCartOpen,
-    applyPromoCode,
   } = useStore();
   const { pathname, navigate, isActive } = useRouter();
 
@@ -64,17 +62,38 @@ export const Navbar: React.FC = () => {
     return () => window.removeEventListener('khaas:open-mobile-menu', onOpenMenu);
   }, []);
 
-  // Lock body scroll & Escape key when mobile drawer is open
+  // Lock document + body scroll & Escape key when mobile drawer is open
   useEffect(() => {
     if (!mobileMenuOpen) return;
-    const prevOverflow = document.body.style.overflow;
+    const scrollY = window.scrollY;
+    const prevBodyStyle = {
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      overflow: document.body.style.overflow,
+    };
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.position = prevBodyStyle.position;
+      document.body.style.top = prevBodyStyle.top;
+      document.body.style.left = prevBodyStyle.left;
+      document.body.style.right = prevBodyStyle.right;
+      document.body.style.overflow = prevBodyStyle.overflow;
+      window.scrollTo(0, scrollY);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileMenuOpen]);
@@ -132,19 +151,14 @@ export const Navbar: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2 font-medium min-w-0">
             <Truck className="w-3.5 h-3.5 text-[#F4C465] shrink-0" />
             <span className="truncate">
-              Free Delivery above <strong>Rs. 4,999</strong> • COD across 120+ Pakistani cities
+              Free Delivery above{' '}
+              <strong>{formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)}</strong> • Nationwide COD via TCS &amp; Leopards
             </span>
           </div>
-          <div className="hidden md:flex items-center gap-4 text-emerald-100 shrink-0">
-            <button
-              type="button"
-              onClick={() => applyPromoCode('PAKISTAN10')}
-              className="flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
-              title="Click to apply PAKISTAN10 promo code"
-            >
-              <Sparkles className="w-3 h-3 text-[#F4C465]" />
-              Use code <strong className="text-white underline decoration-[#F4C465]/60">PAKISTAN10</strong> for 10% OFF
-            </button>
+          <div className="hidden md:flex items-center gap-3 text-emerald-100 shrink-0">
+            <span className="text-[11px] text-emerald-100">
+              {currency === 'USD' ? `1 USD ≈ Rs. ${USD_RATE} (billed in PKR)` : '7-Day Easy Exchange'}
+            </span>
             <button
               type="button"
               onClick={() => setCurrency(currency === 'PKR' ? 'USD' : 'PKR')}
@@ -405,14 +419,14 @@ export const Navbar: React.FC = () => {
       {/* Mobile Slide-Over Navigation Drawer */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex bg-black/55 backdrop-blur-xs"
+          className="fixed inset-0 z-50 lg:hidden flex bg-black/55 backdrop-blur-xs overscroll-contain touch-none"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"
           onClick={() => setMobileMenuOpen(false)}
         >
           <aside
-            className="w-[86vw] max-w-sm bg-[#FAF8F3] h-full shadow-2xl border-r border-[#E7E0D0] flex flex-col animate-slide-in-left"
+            className="w-[86vw] max-w-sm bg-[#FAF8F3] h-full shadow-2xl border-r border-[#E7E0D0] flex flex-col animate-slide-in-left touch-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drawer Header */}

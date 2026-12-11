@@ -94,17 +94,17 @@ export const ArtisansPage: React.FC = () => {
             <Users className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-2xl font-extrabold text-[#141A16]">40+ Guilds</p>
-            <p className="text-xs text-[#6B736C]">Partner artisan families across 9 cities</p>
+            <p className="text-xl font-extrabold text-[#141A16]">9 Craft Cities</p>
+            <p className="text-xs text-[#5C645E]">Direct atelier commissions across Pakistan</p>
           </div>
         </div>
         <div className="rounded-2xl bg-white border border-[#E7E0D0] p-5 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-xl bg-[#C8922A]/15 text-[#9C6C15] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#C8922A]/15 text-[#85580A] flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-2xl font-extrabold text-[#141A16]">100% Provenance</p>
-            <p className="text-xs text-[#6B736C]">Workshop-stamped authenticity on every order</p>
+            <p className="text-xl font-extrabold text-[#141A16]">Workshop Stamped</p>
+            <p className="text-xs text-[#5C645E]">Named origin guild on every product page</p>
           </div>
         </div>
         <div className="rounded-2xl bg-white border border-[#E7E0D0] p-5 flex items-center gap-4">
@@ -112,8 +112,8 @@ export const ArtisansPage: React.FC = () => {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-2xl font-extrabold text-[#141A16]">Fair-Wage Direct</p>
-            <p className="text-xs text-[#6B736C]">Zero factory knockoffs or sweatshop sourcing</p>
+            <p className="text-xl font-extrabold text-[#141A16]">Upfront Workshop Pay</p>
+            <p className="text-xs text-[#5C645E]">Artisans paid upfront on batch delivery to Lahore hub</p>
           </div>
         </div>
       </div>

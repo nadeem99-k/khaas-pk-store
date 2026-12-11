@@ -7,8 +7,8 @@ import {
   Tag,
   Truck,
   ArrowRight,
-  Sparkles,
   Gift,
+  Info,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Link } from '../context/RouterContext';
@@ -17,6 +17,7 @@ import {
   GIFT_WRAP_FEE_PKR,
   GIFT_WRAP_FREE_THRESHOLD_PKR,
   PROMO_CODES,
+  STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
 import { formatPrice } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
@@ -35,6 +36,7 @@ export const CartPage: React.FC = () => {
     promoDiscountPKR,
     discountPKR,
     promoCode,
+    promoNote,
     applyPromoCode,
     removePromoCode,
     giftWrap,
@@ -44,6 +46,7 @@ export const CartPage: React.FC = () => {
   } = useStore();
 
   const [promoInput, setPromoInput] = useState('');
+  const [promoError, setPromoError] = useState('');
 
   const afterDiscount = Math.max(0, cartSubtotalPKR - discountPKR);
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - afterDiscount);
@@ -57,13 +60,23 @@ export const CartPage: React.FC = () => {
 
   const cartIds = new Set(cart.map((c) => c.product.id));
   const upsellItems = products
-    .filter((p) => !cartIds.has(p.id) && p.pricePKR <= 4600 && p.stock > 0)
+    .filter((p) => !cartIds.has(p.id) && p.stock > 0 && p.sizes.length === 1)
+    .sort((a, b) => {
+      if (remainingForFree > 0) {
+        return Math.abs(a.pricePKR - remainingForFree) - Math.abs(b.pricePKR - remainingForFree);
+      }
+      return a.pricePKR - b.pricePKR;
+    })
     .slice(0, 3);
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();
-    if (applyPromoCode(promoInput)) {
+    const res = applyPromoCode(promoInput);
+    if (res.ok) {
       setPromoInput('');
+      setPromoError('');
+    } else {
+      setPromoError(res.message);
     }
   };
 
@@ -71,7 +84,7 @@ export const CartPage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Your Shopping Bag | Khaas.pk"
-        description="Review your Pakistani craft and fashion items, apply promo codes, add Heritage Gift Box wrapping, and proceed to Cash on Delivery checkout."
+        description="Review your Pakistani craft and fashion items, check free delivery eligibility, add Heritage Gift Box wrapping, and proceed to checkout."
         canonicalPath="/cart"
         noindex
       />
@@ -83,19 +96,21 @@ export const CartPage: React.FC = () => {
           Your Shopping Bag
         </h1>
         <p className="text-sm text-[#5C645E] mt-1">
-          {cart.reduce((s, i) => s + i.quantity, 0)} items • All eligible for nationwide COD
+          {cart.reduce((s, i) => s + i.quantity, 0)} items • Standard shipping{' '}
+          {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} (free above{' '}
+          {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} post-discount)
         </p>
       </div>
 
       {cart.length === 0 ? (
         <div className="rounded-3xl bg-white border border-[#E7E0D0] p-10 sm:p-16 text-center space-y-4">
           <div className="w-16 h-16 rounded-full bg-[#EFEAE0] flex items-center justify-center mx-auto">
-            <ShoppingBag className="w-7 h-7 text-[#6B736C]" />
+            <ShoppingBag className="w-7 h-7 text-[#5C645E]" />
           </div>
           <h2 className="font-serif-editorial text-2xl font-bold text-[#141A16]">
             Your Khaas.pk bag is empty
           </h2>
-          <p className="text-sm text-[#6B736C] max-w-md mx-auto">
+          <p className="text-sm text-[#5C645E] max-w-md mx-auto">
             Explore authentic Pakistani kurtas, Charsadda chappals, Multani pottery, and Hunza delicacies.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -119,15 +134,17 @@ export const CartPage: React.FC = () => {
           <div className="min-w-0 lg:col-span-7 space-y-4">
             {/* Free Delivery Progress */}
             <div className="rounded-2xl bg-white border border-[#E7E0D0] p-4">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#141A16] mb-2">
-                <Truck className="w-4 h-4 text-[#0B5D3B] shrink-0" />
+              <div className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-[#141A16] mb-2">
+                <Truck className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
                 {remainingForFree === 0 ? (
                   <span className="text-[#0B5D3B]">
-                    Mubarak! You unlocked <strong>FREE Nationwide Delivery</strong>!
+                    Unlocked <strong>FREE Nationwide Standard Delivery</strong> (post-discount subtotal ≥{' '}
+                    {formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)})!
                   </span>
                 ) : (
                   <span>
-                    Add <strong>{formatPrice(remainingForFree, currency)}</strong> more for Free Delivery across Pakistan
+                    Add <strong>{formatPrice(remainingForFree, currency)}</strong> more (after discounts) for Free Delivery — otherwise{' '}
+                    {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} standard shipping
                   </span>
                 )}
               </div>
@@ -167,14 +184,14 @@ export const CartPage: React.FC = () => {
                       onClick={() =>
                         removeFromCart(item.product.id, item.selectedSize, item.selectedColor)
                       }
-                      className="text-[#8E958F] hover:text-[#B42318] p-1 cursor-pointer shrink-0"
+                      className="text-[#6B736C] hover:text-[#B42318] p-1.5 cursor-pointer shrink-0"
                       aria-label="Remove item"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <p className="text-xs text-[#6B736C] mt-0.5">
+                  <p className="text-xs text-[#5C645E] mt-0.5">
                     {item.selectedSize} • {item.selectedColor} • {item.product.originCity}
                   </p>
 
@@ -214,7 +231,7 @@ export const CartPage: React.FC = () => {
                     </div>
 
                     <span className="text-sm sm:text-base font-extrabold text-[#141A16]">
-                      {formatPrice(item.product.pricePKR * item.quantity, currency)}
+                      {formatPrice(item.unitPricePKR * item.quantity, currency)}
                     </span>
                   </div>
                 </div>
@@ -233,15 +250,15 @@ export const CartPage: React.FC = () => {
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-[#141A16] inline-flex items-center gap-1.5">
-                      <Gift className="w-4 h-4 text-[#C8922A]" />
+                      <Gift className="w-4 h-4 text-[#85580A]" />
                       Khaas Heritage Gift Box &amp; Ribbon
                     </span>
                     <span className="text-xs font-bold text-[#0B5D3B]">
                       {isFreeGiftWrap ? 'FREE' : `+${formatPrice(GIFT_WRAP_FEE_PKR, currency)}`}
                     </span>
                   </div>
-                  <p className="text-xs text-[#6B736C] mt-0.5">
-                    Includes textured emerald-gold sleeve &amp; handwritten greeting card (Free above {formatPrice(GIFT_WRAP_FREE_THRESHOLD_PKR, currency)}).
+                  <p className="text-xs text-[#5C645E] mt-0.5">
+                    Includes textured emerald-gold sleeve &amp; greeting card. Fee: {formatPrice(GIFT_WRAP_FEE_PKR, currency)} (free above {formatPrice(GIFT_WRAP_FREE_THRESHOLD_PKR, currency)}).
                   </p>
                 </div>
               </label>
@@ -258,11 +275,13 @@ export const CartPage: React.FC = () => {
               )}
             </div>
 
-            {/* Quick Upsell */}
+            {/* Gap-filling Cross-Sell */}
             {upsellItems.length > 0 && (
               <div className="rounded-2xl bg-[#F4F0E6] border border-[#E7E0D0] p-4 space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#5C645E]">
-                  Complete Your Pakistani Parcel
+                  {remainingForFree > 0
+                    ? `Bridge Your ${formatPrice(remainingForFree, currency)} Free-Delivery Gap`
+                    : 'Complete Your Pakistani Parcel'}
                 </p>
                 <div className="grid sm:grid-cols-3 gap-2.5">
                   {upsellItems.map((u) => (
@@ -296,24 +315,32 @@ export const CartPage: React.FC = () => {
           </div>
 
           {/* Right Column: Summary & Promo */}
-          <aside className="lg:col-span-5 rounded-3xl bg-white border border-[#E7E0D0] p-5 sm:p-6 shadow-xs space-y-4 lg:sticky lg:top-24">
+          <aside className="min-w-0 lg:col-span-5 rounded-3xl bg-white border border-[#E7E0D0] p-5 sm:p-6 shadow-xs space-y-4 lg:sticky lg:top-24">
             <h2 className="font-serif-editorial text-2xl font-bold text-[#141A16]">
               Order Summary
             </h2>
 
             {promoCode ? (
-              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0B5D3B]/10 border border-[#0B5D3B]/25 text-xs">
-                <span className="font-bold text-[#0B5D3B] flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5" />
-                  {promoCode} Applied ({PROMO_CODES[promoCode]?.label})
-                </span>
-                <button
-                  type="button"
-                  onClick={removePromoCode}
-                  className="font-bold text-[#B42318] hover:underline cursor-pointer"
-                >
-                  Remove
-                </button>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0B5D3B]/10 border border-[#0B5D3B]/25 text-xs">
+                  <span className="font-bold text-[#0B5D3B] flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5" />
+                    {promoCode} ({PROMO_CODES[promoCode]?.label})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removePromoCode}
+                    className="font-bold text-[#B42318] hover:underline cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
+                {promoNote && (
+                  <p className="text-[11px] text-[#5C645E] flex items-start gap-1.5 px-1">
+                    <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{promoNote}</span>
+                  </p>
+                )}
               </div>
             ) : (
               <div>
@@ -321,8 +348,12 @@ export const CartPage: React.FC = () => {
                   <input
                     type="text"
                     value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value)}
-                    placeholder="Promo code (PAKISTAN10, EID20)"
+                    onChange={(e) => {
+                      setPromoInput(e.target.value);
+                      setPromoError('');
+                    }}
+                    placeholder="Have a promo code?"
+                    aria-label="Promo code"
                     className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-xs font-medium uppercase outline-none focus:border-[#0B5D3B]"
                   />
                   <button
@@ -332,26 +363,15 @@ export const CartPage: React.FC = () => {
                     Apply
                   </button>
                 </form>
-                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                  <Sparkles className="w-3 h-3 text-[#C8922A]" />
-                  <span className="text-[11px] text-[#6B736C]">Try:</span>
-                  {Object.keys(PROMO_CODES).map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => applyPromoCode(code)}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FAF8F3] border border-[#DED6C4] hover:border-[#0B5D3B] text-[#0B5D3B] cursor-pointer"
-                    >
-                      {code}
-                    </button>
-                  ))}
-                </div>
+                {promoError && (
+                  <p className="text-xs font-semibold text-[#B42318] mt-1.5">{promoError}</p>
+                )}
               </div>
             )}
 
             <div className="space-y-2 text-sm pt-2 border-t border-[#F2EDE2]">
               <div className="flex justify-between text-[#5C645E]">
-                <span>Subtotal</span>
+                <span>Items Subtotal</span>
                 <span className="font-semibold text-[#141A16]">
                   {formatPrice(cartSubtotalPKR, currency)}
                 </span>
@@ -377,15 +397,22 @@ export const CartPage: React.FC = () => {
                 </div>
               )}
               <div className="flex justify-between text-[#5C645E]">
-                <span>Nationwide Delivery</span>
+                <span>Standard Delivery</span>
                 <span className="font-semibold text-[#0B5D3B]">
-                  {remainingForFree === 0 ? 'FREE' : 'Calculated at checkout'}
+                  {remainingForFree === 0
+                    ? 'FREE'
+                    : `${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} (at checkout)`}
                 </span>
               </div>
               <div className="flex justify-between text-base font-extrabold text-[#141A16] pt-3 border-t border-[#F2EDE2]">
-                <span>Estimated Total</span>
+                <span>Subtotal (before delivery)</span>
                 <span>{formatPrice(netSubtotal, currency)}</span>
               </div>
+              {currency === 'USD' && (
+                <p className="text-[11px] text-[#5C645E]">
+                  Orders are billed in PKR ({formatPrice(netSubtotal, 'PKR')} before delivery).
+                </p>
+              )}
             </div>
 
             <Link

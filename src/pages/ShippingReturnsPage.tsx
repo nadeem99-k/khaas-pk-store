@@ -1,30 +1,39 @@
 import React from 'react';
 import { Truck, RefreshCw, Globe, Wallet, ShieldCheck } from 'lucide-react';
-import { CITY_DELIVERY_ESTIMATES, FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
+import {
+  CITY_DELIVERY_ESTIMATES,
+  COD_MAX_LIMIT_PKR,
+  FREE_DELIVERY_THRESHOLD_PKR,
+  STANDARD_SHIPPING_FEE_PKR,
+} from '../data/storeData';
+import { useStore } from '../context/StoreContext';
 import { Link } from '../context/RouterContext';
+import { formatPrice, getEstimatedDateRange, USD_RATE } from '../utils/currency';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
 
 const FAQS = [
   {
-    q: 'How long does Cash on Delivery take across Pakistan?',
-    a: 'Lahore, Karachi, Islamabad, and Rawalpindi orders arrive in 1–2 working days (with same-day rider dispatch before 2 PM). Multan, Peshawar, Faisalabad, and Hyderabad take 2–3 working days, while Quetta and Gilgit-Baltistan take 3–5 working days via TCS / Leopards.',
+    q: 'What is the standard delivery fee and free-shipping threshold?',
+    a: `Standard nationwide shipping via TCS Express or Leopards Courier is Rs. ${STANDARD_SHIPPING_FEE_PKR}. Orders with a post-discount subtotal of Rs. ${FREE_DELIVERY_THRESHOLD_PKR.toLocaleString('en-PK')} or more qualify for free standard delivery across Pakistan.`,
   },
   {
-    q: 'Is Cash on Delivery available nationwide with no extra fee?',
-    a: 'Yes! COD is available across 120+ Pakistani cities with zero extra COD surcharge. Orders above Rs. 4,999 enjoy completely free nationwide shipping.',
+    q: 'Are there Cash on Delivery (COD) limits and a confirmation process?',
+    a: `Cash on Delivery is available nationwide up to Rs. ${COD_MAX_LIMIT_PKR.toLocaleString('en-PK')} with zero extra COD surcharge. Orders above Rs. ${COD_MAX_LIMIT_PKR.toLocaleString('en-PK')} require advance payment (JazzCash, Easypaisa, Raast IBFT, or Card). Every COD order is verified via a quick confirmation call or WhatsApp message within 2 business hours before dispatch.`,
   },
   {
-    q: 'How does the 7-day easy size exchange work?',
-    a: 'If your kurta, lawn, or Peshawari chappal size is not ideal, message our WhatsApp concierge within 7 days of delivery. We arrange doorstep pickup via TCS or Leopards and ship your replacement size.',
+    q: 'How do damaged/wrong-item refunds and 7-day size exchanges work?',
+    a: 'If an item arrives damaged or incorrect, message us within 48 hours for free reverse pickup and a full refund (within 5–7 working days via IBFT/JazzCash/Easypaisa/Card) or free replacement. For 7-day voluntary size exchanges (unworn, tags intact), a Rs. 250 courier pickup fee applies. Attar & unsealed gourmet items are excluded for hygiene unless damaged in transit.',
   },
   {
-    q: 'Do you ship Pakistani crafts overseas to the UK, UAE, or US?',
-    a: 'Yes, we ship worldwide via DHL Express from Lahore. Contact our concierge on WhatsApp or email salam@khaas.pk for international air-freight quotes.',
+    q: 'Do you ship internationally and what currency is charged?',
+    a: `Yes, we ship worldwide via DHL Express (estimated 5–8 working days; flat international courier quotes from PKR 6,500 by weight, with any destination import duties/VAT paid by the recipient). All orders are billed in PKR; the USD toggle uses a reference rate of 1 USD = Rs. ${USD_RATE}.`,
   },
 ];
 
 export const ShippingReturnsPage: React.FC = () => {
+  const { currency } = useStore();
+
   const breadcrumbs = [
     { label: 'Home', to: '/' },
     { label: 'Shipping & Returns' },
@@ -34,7 +43,7 @@ export const ShippingReturnsPage: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Shipping, Cash on Delivery & 7-Day Returns Policy | Khaas.pk"
-        description="Free nationwide delivery above Rs. 4,999 across 120+ Pakistani cities via TCS & Leopards COD. Learn about same-day metro delivery and 7-day easy size exchanges."
+        description="Standard shipping Rs. 250 (free above Rs. 4,999 post-discount) via TCS & Leopards COD across Pakistan. Read our 7-day exchange, COD confirmation, and international DHL terms."
         canonicalPath="/shipping-returns"
         jsonLd={[
           buildBreadcrumbJsonLd(breadcrumbs),
@@ -60,13 +69,13 @@ export const ShippingReturnsPage: React.FC = () => {
 
       <div className="max-w-2xl mb-8">
         <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
-          Nationwide Logistics &amp; Guarantees
+          Nationwide &amp; International Logistics
         </p>
         <h1 className="font-serif-editorial text-3xl sm:text-4xl lg:text-5xl font-bold text-[#141A16] mt-1">
           Shipping, COD &amp; 7-Day Easy Exchange
         </h1>
         <p className="text-sm sm:text-base text-[#5C645E] mt-2">
-          Fast, insured courier delivery across 120+ Pakistani cities with zero-hassle exchanges.
+          Transparent delivery fees, COD confirmation rules, return pickup policy, and international DHL terms.
         </p>
       </div>
 
@@ -75,23 +84,23 @@ export const ShippingReturnsPage: React.FC = () => {
         {[
           {
             icon: <Truck className="w-5 h-5" />,
-            title: `Free Above Rs. ${FREE_DELIVERY_THRESHOLD_PKR.toLocaleString('en-PK')}`,
-            desc: 'Flat Rs. 250 standard shipping below threshold.',
+            title: `Free Above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)}`,
+            desc: `Evaluated on post-discount subtotal; ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} flat shipping otherwise.`,
           },
           {
             icon: <Wallet className="w-5 h-5" />,
-            title: 'Zero-Fee COD',
-            desc: 'Pay cash at doorstep, JazzCash, Easypaisa, or Raast.',
+            title: `COD Up to ${formatPrice(COD_MAX_LIMIT_PKR, currency)}`,
+            desc: 'Confirmed by call/WhatsApp within 2 hours prior to courier dispatch.',
           },
           {
             icon: <RefreshCw className="w-5 h-5" />,
             title: '7-Day Exchange',
-            desc: 'Hassle-free doorstep courier pickup for size swaps.',
+            desc: 'Free pickup for defective/wrong items; Rs. 250 courier fee for size swaps.',
           },
           {
             icon: <Globe className="w-5 h-5" />,
-            title: 'Overseas DHL',
-            desc: 'Worldwide shipping to UK, UAE, USA, and Canada.',
+            title: 'Worldwide DHL',
+            desc: '5–8 working days from Lahore; destination customs duties paid by buyer.',
           },
         ].map((card) => (
           <div
@@ -102,24 +111,32 @@ export const ShippingReturnsPage: React.FC = () => {
               {card.icon}
             </div>
             <h2 className="font-bold text-sm text-[#141A16]">{card.title}</h2>
-            <p className="text-xs text-[#6B736C] leading-relaxed">{card.desc}</p>
+            <p className="text-xs text-[#5C645E] leading-relaxed">{card.desc}</p>
           </div>
         ))}
       </div>
 
       {/* City Delivery Table */}
       <section className="rounded-3xl bg-white border border-[#E7E0D0] p-5 sm:p-8 mb-10">
-        <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-[#141A16] mb-4">
-          Estimated Delivery Times by City
+        <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-[#141A16] mb-1">
+          Estimated Delivery Dates by City (Order Today)
         </h2>
+        <p className="text-xs text-[#5C645E] mb-4">
+          Other Pakistani towns &amp; tehsils not listed below ship in 3–5 working days via TCS / Leopards Nationwide COD.
+        </p>
         <div className="grid sm:grid-cols-2 gap-3">
-          {Object.entries(CITY_DELIVERY_ESTIMATES).map(([city, estimate]) => (
+          {Object.entries(CITY_DELIVERY_ESTIMATES).map(([city, info]) => (
             <div
               key={city}
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 p-3.5 rounded-2xl bg-[#FAF8F3] border border-[#EAE2D1]"
             >
-              <span className="font-bold text-sm text-[#141A16]">{city}</span>
-              <span className="text-xs font-medium text-[#0B5D3B]">{estimate}</span>
+              <div>
+                <span className="font-bold text-sm text-[#141A16]">{city}</span>
+                <p className="text-[11px] text-[#5C645E]">{info.label}</p>
+              </div>
+              <span className="text-xs font-bold text-[#0B5D3B]">
+                {getEstimatedDateRange(info.minDays, info.maxDays)}
+              </span>
             </div>
           ))}
         </div>
@@ -128,7 +145,7 @@ export const ShippingReturnsPage: React.FC = () => {
       {/* FAQs */}
       <section className="space-y-4">
         <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-[#141A16]">
-          Frequently Asked Questions
+          Shipping, COD &amp; Return Policy FAQ
         </h2>
         <div className="space-y-3">
           {FAQS.map((faq) => (
@@ -148,16 +165,16 @@ export const ShippingReturnsPage: React.FC = () => {
 
       <div className="mt-10 flex flex-wrap gap-3">
         <Link
-          to="/track-order"
+          to="/refund-policy"
           className="px-6 py-3 rounded-full bg-[#0B5D3B] text-white text-sm font-bold"
         >
-          Track Your Order
+          View Full Refund Policy
         </Link>
         <Link
-          to="/contact"
+          to="/track-order"
           className="px-6 py-3 rounded-full bg-white border border-[#DED6C4] text-[#141A16] text-sm font-bold"
         >
-          Contact Concierge
+          Track Your Order
         </Link>
       </div>
     </div>

@@ -9,6 +9,7 @@ import {
   Banknote,
   ExternalLink,
   Check,
+  Lock,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Link } from '../context/RouterContext';
@@ -34,7 +35,21 @@ function toSlug(text: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
+const ADMIN_PASSCODE = (import.meta.env.VITE_ADMIN_PASSCODE as string | undefined) || '';
+const ADMIN_AUTH_KEY = 'khaas_pk_admin_auth_v1';
+
 export const AdminPage: React.FC = () => {
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (!ADMIN_PASSCODE) return false;
+    try {
+      return sessionStorage.getItem(ADMIN_AUTH_KEY) === ADMIN_PASSCODE;
+    } catch {
+      return false;
+    }
+  });
+  const [passInput, setPassInput] = useState('');
+  const [authError, setAuthError] = useState('');
+
   const {
     products,
     orders,
@@ -93,6 +108,7 @@ export const AdminPage: React.FC = () => {
       originalPricePKR: parsedOrig > parsedPrice ? parsedOrig : undefined,
       stock: parsedStock,
       image: image.trim() || '/images/hero-banner.jpg',
+      images: [image.trim() || '/images/hero-banner.jpg'],
       badge: 'New Arrival',
       codEligible: true,
       freeDelivery,
@@ -116,6 +132,72 @@ export const AdminPage: React.FC = () => {
     setShortDesc('');
     setShowAddForm(false);
   };
+
+  if (!unlocked) {
+    return (
+      <div className="max-w-md mx-auto px-4 sm:px-6 py-16">
+        <SeoHead
+          title="Restricted Access | Khaas.pk"
+          description="Authentication required for store administration."
+          canonicalPath="/admin"
+          noindex
+        />
+        <div className="rounded-3xl bg-white border border-[#E7E0D0] p-6 sm:p-8 shadow-xs text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#0B5D3B]/10 text-[#0B5D3B] flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-[#141A16]">
+            Store Administration Locked
+          </h1>
+          {!ADMIN_PASSCODE ? (
+            <p className="text-xs sm:text-sm text-[#5C645E] leading-relaxed">
+              Administrative access is disabled on this public storefront build. Set <code className="px-1.5 py-0.5 rounded bg-[#FAF8F3] border border-[#E7E0D0]">VITE_ADMIN_PASSCODE</code> in a private environment to enable local management.
+            </p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (passInput === ADMIN_PASSCODE) {
+                  try {
+                    sessionStorage.setItem(ADMIN_AUTH_KEY, ADMIN_PASSCODE);
+                  } catch {
+                    // ignore
+                  }
+                  setUnlocked(true);
+                  setAuthError('');
+                } else {
+                  setAuthError('Invalid administrator passcode.');
+                }
+              }}
+              className="space-y-3 text-left"
+            >
+              <label className="block text-xs font-bold text-[#5C645E]">
+                Administrator Passcode
+              </label>
+              <input
+                type="password"
+                required
+                value={passInput}
+                onChange={(e) => setPassInput(e.target.value)}
+                placeholder="Enter passcode"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
+              />
+              {authError && <p className="text-xs font-semibold text-[#B42318]">{authError}</p>}
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] text-white text-sm font-bold cursor-pointer"
+              >
+                Unlock Store Manager
+              </button>
+            </form>
+          )}
+          <Link to="/" className="inline-block text-xs font-bold text-[#0B5D3B] hover:underline pt-2">
+            ← Return to Khaas.pk Storefront
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">

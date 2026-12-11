@@ -7,7 +7,7 @@ import { FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
 import { formatPrice } from '../utils/currency';
 
 export const WhatsAppWidget: React.FC = () => {
-  const { applyPromoCode, orders, cartSubtotalPKR, discountPKR, currency } = useStore();
+  const { orders, cartSubtotalPKR, discountPKR, currency } = useStore();
   const { navigate } = useRouter();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
@@ -28,22 +28,22 @@ export const WhatsAppWidget: React.FC = () => {
 
     setTimeout(() => {
       let reply =
-        'Thank you! Use code PAKISTAN10 for 10% off. Free nationwide delivery applies above Rs. 4,999!';
+        `Assalam-o-Alaikum! Standard shipping is ${formatPrice(250, currency)} (free above ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} post-discount).`;
       if (trimmed.toLowerCase().includes('track')) {
         reply =
           orders.length > 0
-            ? `Your latest order is ${orders[0].orderId} (${orders[0].courier}). Open Track Order to view live progress!`
-            : 'No orders placed in this browser yet. Once you complete checkout, your Order ID will appear on the Track Order page.';
+            ? `You can track order ${orders[0].orderId} on the Track Order page using your Order ID + registered mobile number.`
+            : 'Once you complete checkout, enter your Order ID + mobile number on the Track Order page.';
       } else if (trimmed.toLowerCase().includes('bag') || trimmed.toLowerCase().includes('free')) {
         const net = Math.max(0, cartSubtotalPKR - discountPKR);
         const rem = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - net);
         reply =
           rem === 0
-            ? 'Your bag already qualifies for FREE nationwide shipping across Pakistan!'
-            : `Add ${formatPrice(rem, currency)} more to unlock free nationwide shipping.`;
+            ? 'Your bag already qualifies for FREE standard delivery across Pakistan!'
+            : `Add ${formatPrice(rem, currency)} more (post-discount) to unlock free standard shipping.`;
       } else if (trimmed.toLowerCase().includes('cod') || trimmed.toLowerCase().includes('pay')) {
         reply =
-          'Yes! Cash on Delivery (COD), JazzCash, Easypaisa, Raast Bank IBFT & Cards are all supported nationwide.';
+          'Cash on Delivery (up to Rs. 35,000), JazzCash, Easypaisa, Raast Bank IBFT & Cards are supported.';
       }
       setMessages((prev) => [...prev, { from: 'bot', text: reply }]);
     }, 350);
@@ -100,14 +100,14 @@ export const WhatsAppWidget: React.FC = () => {
             >
               Track Parcel
             </button>
-            <button
-              onClick={() => {
-                applyPromoCode('PAKISTAN10');
-              }}
-              className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#FAF8F3] border border-[#DED6C4] hover:border-[#0B5D3B] cursor-pointer"
+            <a
+              href="https://wa.me/923005422775?text=Assalam-o-Alaikum%20Khaas.pk%2C%20I%20have%20a%20question%20about%20an%20order."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#25D366]/15 border border-[#25D366]/40 text-[#0B5D3B]"
             >
-              Apply 10% Code
-            </button>
+              Chat on WhatsApp ↗
+            </a>
           </div>
 
           <form

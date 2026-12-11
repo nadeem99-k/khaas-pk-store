@@ -13,7 +13,6 @@ import {
   Footprints,
   Lamp,
   Sparkles,
-  Droplets,
   Coffee,
   Flame,
   Clock,
@@ -27,7 +26,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Link } from '../context/RouterContext';
-import { CATEGORIES, BUNDLE_OFFERS } from '../data/storeData';
+import { CATEGORIES, BUNDLE_OFFERS, FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
 import { CategoryId } from '../types';
 import { formatPrice, getDiscountPercent } from '../utils/currency';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
@@ -39,7 +38,6 @@ const CATEGORY_ICONS: Record<CategoryId, React.ReactNode> = {
   footwear: <Footprints className="w-5 h-5" />,
   craft: <Lamp className="w-5 h-5" />,
   shawls: <Sparkles className="w-5 h-5" />,
-  fragrance: <Droplets className="w-5 h-5" />,
   gourmet: <Coffee className="w-5 h-5" />,
 };
 
@@ -54,7 +52,7 @@ function getSecondsUntilPktMidnight(): number {
 }
 
 export const HomePage: React.FC = () => {
-  const { products, orders, currency, addToCart, pushToast, applyPromoCode } = useStore();
+  const { products, orders, currency, pushToast } = useStore();
 
   const spotlightList = products.filter((p) =>
     ['prod-1', 'prod-10', 'prod-11', 'prod-9'].includes(p.id)
@@ -87,9 +85,10 @@ export const HomePage: React.FC = () => {
 
   const spotlightProduct = spotlightList[spotIdx] || products[0];
   const flashProducts = products
-    .filter((p) => p.badge === 'Flash Deal' || p.badge === 'Best Seller')
+    .filter((p) => p.badge === 'Seasonal Offer' || p.badge === 'Small Batch')
     .slice(0, 3);
   const featuredProducts = products.slice(0, 4);
+  const lowestPricePKR = Math.min(...products.map((p) => p.pricePKR));
 
   const uniqueOriginCitiesCount = useMemo(
     () => new Set(products.map((p) => p.originCity)).size,
@@ -165,7 +164,8 @@ export const HomePage: React.FC = () => {
               </h1>
 
               <p className="text-sm sm:text-lg text-[#4B544E] max-w-xl leading-relaxed">
-                Curated directly from master workshops across Pakistan — embroidered Swiss lawn, Charsadda Peshawari chappals, Multani blue pottery &amp; Swati wool shawls, delivered nationwide with Cash on Delivery.
+                Curated Drop #1 from partner workshops across Pakistan — starting from{' '}
+                <strong className="text-[#141A16]">{formatPrice(lowestPricePKR, currency)}</strong>. Embroidered Swiss lawn, Charsadda chappals, Multani pottery &amp; Swati shawls delivered via Cash on Delivery.
               </p>
 
               {/* Primary CTAs */}
@@ -212,7 +212,7 @@ export const HomePage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#141A16]">7-Day Exchange</p>
-                    <p className="text-[11px] text-[#6B736C]">100% Authentic</p>
+                    <p className="text-[11px] text-[#6B736C]">Workshop Sourced</p>
                   </div>
                 </div>
               </div>
@@ -352,7 +352,7 @@ export const HomePage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {CATEGORIES.map((cat) => {
             const target = cat.id === 'all' ? '/shop' : `/shop/${cat.id}`;
             const itemCount =
@@ -470,20 +470,12 @@ export const HomePage: React.FC = () => {
                       </p>
 
                       <div className="flex items-center gap-2 mt-2.5">
-                        <button
-                          type="button"
-                          disabled={product.stock <= 0}
-                          onClick={() => addToCart(product)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white text-[#141A16] hover:bg-[#F4C465] disabled:opacity-50 text-xs font-bold transition-colors cursor-pointer"
-                        >
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                          {product.stock > 0 ? 'Add to Bag' : 'Sold Out'}
-                        </button>
                         <Link
                           to={`/product/${product.slug}`}
-                          className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white text-[#141A16] hover:bg-[#F4C465] text-xs font-bold transition-colors"
                         >
-                          Details
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          <span>{product.sizes.length > 1 ? 'Select Size' : 'View & Buy'}</span>
                         </Link>
                       </div>
                     </div>
@@ -563,9 +555,9 @@ export const HomePage: React.FC = () => {
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-[#141A16]">100% Genuine Craft Guarantee</h3>
+              <h3 className="font-bold text-sm text-[#141A16]">Workshop-Sourced Quality</h3>
               <p className="text-xs text-[#6B736C] mt-0.5">
-                No mass-produced knockoffs. Every item carries workshop provenance.
+                Every piece is inspected at our Lahore hub and carries its origin workshop name.
               </p>
             </div>
           </div>
@@ -650,24 +642,20 @@ export const HomePage: React.FC = () => {
         <div className="rounded-3xl bg-[#0B5D3B] text-white p-6 sm:p-10 flex flex-col lg:flex-row items-center justify-between gap-6 shadow-xl">
           <div className="max-w-xl text-center lg:text-left">
             <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold">
-              Join Khaas Club — Unlock Eid Drops &amp; Rs. 500 Off
+              Join Khaas Club — Unlock Eid Drops &amp; {formatPrice(500, currency)} Off
             </h2>
             <p className="text-sm text-emerald-100 mt-1.5">
-              Early access to limited-edition lawn launches, Swati winter shawls, and exclusive promo codes.
+              Early access to small-batch launches. Welcome voucher terms: valid once per customer on orders ≥ {formatPrice(FREE_DELIVERY_THRESHOLD_PKR + 1, currency)} (sent after email confirmation).
             </p>
           </div>
 
           {subscribed ? (
-            <button
-              type="button"
-              onClick={() => applyPromoCode('KHAAS500')}
-              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-colors cursor-pointer"
-            >
+            <div className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/15 text-white font-semibold text-sm">
               <CheckCircle2 className="w-5 h-5 text-[#F4C465] shrink-0" />
               <span>
-                Subscribed! Click to apply <strong className="text-[#F4C465] underline">KHAAS500</strong>
+                Subscribed! Check your inbox to confirm and receive your single-use welcome voucher.
               </span>
-            </button>
+            </div>
           ) : (
             <form
               onSubmit={handleSubscribe}

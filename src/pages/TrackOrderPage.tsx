@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   PackageSearch,
   CheckCircle2,
@@ -8,12 +8,12 @@ import {
   Gift,
   Printer,
   AlertCircle,
-  ShoppingBag,
+  Lock,
 } from 'lucide-react';
-import { useStore } from '../context/StoreContext';
+import { normalizePkPhone, useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
-import { CITY_DELIVERY_ESTIMATES } from '../data/storeData';
-import { formatPrice } from '../utils/currency';
+import { CITY_DELIVERY_ESTIMATES, DEFAULT_CITY_ESTIMATE } from '../data/storeData';
+import { formatPrice, getEstimatedDateRange } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
 
@@ -26,37 +26,37 @@ const TRACKING_STEPS = [
 ];
 
 export const TrackOrderPage: React.FC = () => {
-  const {
-    orders,
-    trackedOrderId,
-    setTrackedOrderId,
-    currency,
-  } = useStore();
+  const { orders, currency } = useStore();
   const { query } = useRouter();
 
-  const [queryId, setQueryId] = useState(trackedOrderId || orders[0]?.orderId || '');
-
-  useEffect(() => {
-    const paramId = query.get('id');
-    if (paramId) {
-      const upper = paramId.trim().toUpperCase();
-      setQueryId(upper);
-      setTrackedOrderId(upper);
-    } else if (!trackedOrderId && orders[0]?.orderId) {
-      setQueryId(orders[0].orderId);
-      setTrackedOrderId(orders[0].orderId);
-    }
-  }, [query, orders, trackedOrderId, setTrackedOrderId]);
-
-  const lookupId = (trackedOrderId || queryId).trim().toUpperCase();
-  const activeOrder = lookupId
-    ? orders.find((o) => o.orderId.toUpperCase() === lookupId) || null
-    : null;
+  const [orderIdInput, setOrderIdInput] = useState(query.get('id') || '');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [submittedLookup, setSubmittedLookup] = useState<{ id: string; phone: string } | null>(
+    null
+  );
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setTrackedOrderId(queryId.trim().toUpperCase());
+    setSubmittedLookup({
+      id: orderIdInput.trim().toUpperCase(),
+      phone: phoneInput.trim(),
+    });
   };
+
+  // Security: NEVER expose customer PII (name, phone, address) from Order ID alone.
+  // Both Order ID AND matching registered mobile number are required.
+  const matchedById = submittedLookup?.id
+    ? orders.find((o) => o.orderId.toUpperCase() === submittedLookup.id)
+    : undefined;
+
+  const phoneVerified =
+    matchedById && submittedLookup?.phone
+      ? normalizePkPhone(matchedById.phone) === normalizePkPhone(submittedLookup.phone) ||
+        normalizePkPhone(matchedById.phone).slice(-4) ===
+          submittedLookup.phone.replace(/\D/g, '')
+      : false;
+
+  const activeOrder = matchedById && phoneVerified ? matchedById : null;
 
   const breadcrumbs = [
     { label: 'Home', to: '/' },
@@ -67,7 +67,7 @@ export const TrackOrderPage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Track Your Pakistani Parcel (TCS & Leopards COD) | Khaas.pk"
-        description="Track your Khaas.pk order with TCS Express and Leopards Courier updates across Lahore, Karachi, Islamabad, Peshawar, Multan, and 120+ Pakistani cities."
+        description="Track your Khaas.pk order securely using your Order ID and registered mobile number."
         canonicalPath="/track-order"
         jsonLd={buildBreadcrumbJsonLd(breadcrumbs)}
       />
@@ -78,84 +78,81 @@ export const TrackOrderPage: React.FC = () => {
         <div className="flex items-center gap-2.5 text-[#0B5D3B] mb-1">
           <PackageSearch className="w-5 h-5" />
           <span className="text-xs font-bold uppercase tracking-widest">
-            Order Lookup &amp; Parcel Status
+            Private Order Lookup
           </span>
         </div>
         <h1 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#141A16]">
           Track Your Pakistani Parcel
         </h1>
         <p className="text-sm text-[#5C645E] mt-1">
-          Enter your Khaas.pk Order ID to view courier assignment, dispatch steps, and your printable invoice.
+          Enter both your <strong>Order ID</strong> and your <strong>registered mobile number</strong> to view delivery status and receipt details.
         </p>
       </div>
 
       <div className="bg-white rounded-3xl border border-[#E7E0D0] p-5 sm:p-7 shadow-xs space-y-6">
-        {/* Search Order ID */}
-        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            type="text"
-            value={queryId}
-            onChange={(e) => setQueryId(e.target.value)}
-            placeholder="Enter your Order ID (e.g. KHS-XXXX)"
-            aria-label="Order ID"
-            className="flex-1 px-4 py-3 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm font-semibold uppercase outline-none focus:border-[#0B5D3B]"
-          />
-          <button
-            type="submit"
-            className="px-6 py-3 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] text-white text-sm font-bold cursor-pointer"
-          >
-            Track Parcel
-          </button>
+        <form onSubmit={handleSearch} className="grid sm:grid-cols-12 gap-3">
+          <div className="sm:col-span-5">
+            <label className="block text-xs font-bold text-[#5C645E] mb-1">
+              Order ID *
+            </label>
+            <input
+              type="text"
+              required
+              value={orderIdInput}
+              onChange={(e) => setOrderIdInput(e.target.value)}
+              placeholder="e.g. KHS-XXXX"
+              aria-label="Order ID"
+              className="w-full px-4 py-3 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm font-semibold uppercase outline-none focus:border-[#0B5D3B]"
+            />
+          </div>
+          <div className="sm:col-span-5">
+            <label className="block text-xs font-bold text-[#5C645E] mb-1">
+              Registered Mobile Number (or last 4 digits) *
+            </label>
+            <input
+              type="tel"
+              required
+              value={phoneInput}
+              onChange={(e) => setPhoneInput(e.target.value)}
+              placeholder="0300-1234567"
+              aria-label="Registered mobile number"
+              className="w-full px-4 py-3 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
+            />
+          </div>
+          <div className="sm:col-span-2 flex items-end">
+            <button
+              type="submit"
+              className="w-full px-5 py-3 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] text-white text-sm font-bold cursor-pointer"
+            >
+              Track
+            </button>
+          </div>
         </form>
 
-        {/* Your Placed Orders */}
-        {orders.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-[#6B736C] font-semibold">Your Orders:</span>
-            {orders.map((o) => (
-              <button
-                key={o.orderId}
-                type="button"
-                onClick={() => {
-                  setQueryId(o.orderId);
-                  setTrackedOrderId(o.orderId);
-                }}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                  activeOrder?.orderId === o.orderId
-                    ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
-                    : 'bg-[#FAF8F3] text-[#141A16] border-[#DED6C4]'
-                }`}
-              >
-                {o.orderId} ({o.city})
-              </button>
-            ))}
-          </div>
-        )}
-
-        {orders.length === 0 ? (
-          <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-8 sm:p-10 text-center space-y-3">
-            <ShoppingBag className="w-8 h-8 text-[#0B5D3B] mx-auto" />
+        {!submittedLookup ? (
+          <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-8 text-center space-y-2.5">
+            <Lock className="w-7 h-7 text-[#0B5D3B] mx-auto" />
             <p className="font-bold text-base text-[#141A16]">
-              No orders placed yet
+              Customer Privacy Protected
             </p>
-            <p className="text-xs sm:text-sm text-[#6B736C] max-w-md mx-auto">
-              Once you complete checkout, your real Order ID, courier tracking number, and itemized receipt will appear right here.
+            <p className="text-xs sm:text-sm text-[#5C645E] max-w-md mx-auto">
+              To protect your name, phone number, and delivery address, tracking requires both your Order ID and mobile verification.
             </p>
             <Link
               to="/shop"
-              className="inline-block mt-2 px-6 py-2.5 rounded-full bg-[#0B5D3B] text-white text-xs font-bold"
+              className="inline-block mt-1 text-xs font-bold text-[#0B5D3B] hover:underline"
             >
-              Browse Shop
+              Browse Shop Collections →
             </Link>
           </div>
         ) : !activeOrder ? (
           <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-8 text-center space-y-2">
-            <AlertCircle className="w-8 h-8 text-[#C8922A] mx-auto" />
+            <AlertCircle className="w-8 h-8 text-[#85580A] mx-auto" />
             <p className="font-bold text-base text-[#141A16]">
-              No order found for “{lookupId || '—'}”
+              No matching order found for those details
             </p>
-            <p className="text-xs text-[#6B736C]">
-              Check your Order ID or select one of your placed orders above.
+            <p className="text-xs text-[#5C645E]">
+              Please verify both your Order ID and the mobile number used at checkout, or contact WhatsApp Concierge (+92 300 5422775).
             </p>
           </div>
         ) : (
@@ -168,7 +165,7 @@ export const TrackOrderPage: React.FC = () => {
                 <h2 className="text-xl font-extrabold text-[#141A16]">
                   Order #{activeOrder.orderId}
                 </h2>
-                <p className="text-xs text-[#6B736C] font-mono">
+                <p className="text-xs text-[#5C645E] font-mono">
                   AWB: {activeOrder.trackingNumber} • Placed{' '}
                   {new Date(activeOrder.createdAt).toLocaleDateString('en-PK', {
                     day: 'numeric',
@@ -188,11 +185,14 @@ export const TrackOrderPage: React.FC = () => {
               </div>
             </div>
 
-            {CITY_DELIVERY_ESTIMATES[activeOrder.city] && (
-              <p className="text-xs font-semibold text-[#0B5D3B] bg-[#0B5D3B]/10 px-3.5 py-2 rounded-xl">
-                Estimated Transit for {activeOrder.city}: {CITY_DELIVERY_ESTIMATES[activeOrder.city]}
-              </p>
-            )}
+            {(() => {
+              const est = CITY_DELIVERY_ESTIMATES[activeOrder.city] || DEFAULT_CITY_ESTIMATE;
+              return (
+                <p className="text-xs font-semibold text-[#0B5D3B] bg-[#0B5D3B]/10 px-3.5 py-2 rounded-xl">
+                  {`Estimated Arrival for ${activeOrder.city}: ${getEstimatedDateRange(est.minDays, est.maxDays)} (${est.label})`}
+                </p>
+              );
+            })()}
 
             {/* 5-step Timeline */}
             <div className="space-y-3">
@@ -227,7 +227,7 @@ export const TrackOrderPage: React.FC = () => {
                         {label}
                       </span>
                       {current && (
-                        <span className="text-[11px] font-bold text-[#C8922A]">
+                        <span className="text-[11px] font-bold text-[#85580A]">
                           Current Stage
                         </span>
                       )}
@@ -237,15 +237,7 @@ export const TrackOrderPage: React.FC = () => {
               })}
             </div>
 
-            {/* Action Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E7E0D0]">
-              <Link
-                to="/admin"
-                className="text-xs font-bold text-[#0B5D3B] hover:underline"
-              >
-                Update dispatch status in Store Manager →
-              </Link>
-
+            <div className="flex justify-end pt-2 border-t border-[#E7E0D0]">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -258,7 +250,7 @@ export const TrackOrderPage: React.FC = () => {
 
             {activeOrder.giftWrap && (
               <div className="rounded-xl bg-[#C8922A]/10 border border-[#C8922A]/25 p-3 flex items-start gap-2.5 text-xs">
-                <Gift className="w-4 h-4 text-[#9C6C15] shrink-0 mt-0.5" />
+                <Gift className="w-4 h-4 text-[#85580A] shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold text-[#141A16]">Khaas Heritage Gift Box Included</p>
                   {activeOrder.giftMessage && (
@@ -290,7 +282,7 @@ export const TrackOrderPage: React.FC = () => {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-[#141A16] truncate">{item.name}</p>
-                      <p className="text-[11px] text-[#6B736C]">
+                      <p className="text-[11px] text-[#5C645E]">
                         {item.size} • {item.color} × {item.quantity}
                       </p>
                     </div>
