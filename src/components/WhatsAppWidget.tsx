@@ -3,8 +3,11 @@ import { MessageCircle, X, Send } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useRouter } from '../context/RouterContext';
 
+import { FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
+import { formatPrice } from '../utils/currency';
+
 export const WhatsAppWidget: React.FC = () => {
-  const { applyPromoCode } = useStore();
+  const { applyPromoCode, orders, cartSubtotalPKR, discountPKR, currency } = useStore();
   const { navigate } = useRouter();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
@@ -25,16 +28,25 @@ export const WhatsAppWidget: React.FC = () => {
 
     setTimeout(() => {
       let reply =
-        'Thank you! Our Lahore team recommends using code PAKISTAN10 for 10% off. Free delivery applies above Rs. 4,999!';
+        'Thank you! Use code PAKISTAN10 for 10% off. Free nationwide delivery applies above Rs. 4,999!';
       if (trimmed.toLowerCase().includes('track')) {
         reply =
-          'You can track any order live — try sample ID KHS-1042 in our Track Order modal!';
+          orders.length > 0
+            ? `Your latest order is ${orders[0].orderId} (${orders[0].courier}). Open Track Order to view live progress!`
+            : 'No orders placed in this browser yet. Once you complete checkout, your Order ID will appear on the Track Order page.';
+      } else if (trimmed.toLowerCase().includes('bag') || trimmed.toLowerCase().includes('free')) {
+        const net = Math.max(0, cartSubtotalPKR - discountPKR);
+        const rem = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - net);
+        reply =
+          rem === 0
+            ? 'Your bag already qualifies for FREE nationwide shipping across Pakistan!'
+            : `Add ${formatPrice(rem, currency)} more to unlock free nationwide shipping.`;
       } else if (trimmed.toLowerCase().includes('cod') || trimmed.toLowerCase().includes('pay')) {
         reply =
           'Yes! Cash on Delivery (COD), JazzCash, Easypaisa, Raast Bank IBFT & Cards are all supported nationwide.';
       }
       setMessages((prev) => [...prev, { from: 'bot', text: reply }]);
-    }, 450);
+    }, 350);
   };
 
   return (

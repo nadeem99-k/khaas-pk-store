@@ -23,6 +23,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { WishlistPage } from './pages/WishlistPage';
 import { ShippingReturnsPage } from './pages/ShippingReturnsPage';
 import { ContactPage } from './pages/ContactPage';
+import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const VALID_CATEGORIES = new Set(CATEGORIES.map((c) => c.id));
@@ -73,6 +74,9 @@ function PageRouterView() {
   }
   if (pathname === '/contact') {
     return <ContactPage />;
+  }
+  if (pathname === '/admin') {
+    return <AdminPage />;
   }
 
   return <NotFoundPage />;

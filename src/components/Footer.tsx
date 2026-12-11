@@ -93,6 +93,11 @@ export const Footer: React.FC = () => {
                   Contact &amp; Flagship Studios
                 </Link>
               </li>
+              <li>
+                <Link to="/admin" className="hover:text-[#F4C465] transition-colors">
+                  Store &amp; Inventory Manager
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -130,9 +135,9 @@ export const Footer: React.FC = () => {
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500 text-center sm:text-left">
           <p>© {new Date().getFullYear()} Khaas.pk — Proudly Crafted in Pakistan.</p>
           <p>
-            Sample Order ID for Live Tracking:{' '}
-            <Link to="/track-order?id=KHS-1042" className="text-stone-300 font-bold hover:text-[#F4C465]">
-              KHS-1042
+            Need parcel updates?{' '}
+            <Link to="/track-order" className="text-stone-300 font-bold hover:text-[#F4C465]">
+              Track Your Order
             </Link>
           </p>
         </div>

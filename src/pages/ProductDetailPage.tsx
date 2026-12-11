@@ -48,6 +48,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
   const [qty, setQty] = useState(1);
   const [etaCity, setEtaCity] = useState('Lahore');
   const [activeTab, setActiveTab] = useState<'details' | 'size' | 'reviews'>('details');
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   const [revName, setRevName] = useState('');
   const [revCity, setRevCity] = useState('Lahore');
@@ -153,17 +154,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
           : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
     },
-    aggregateRating: {
-      '@type': 'AggregateRating',
-      ratingValue: product.rating,
-      reviewCount: product.reviewCount,
-    },
-    review: product.reviews.slice(0, 3).map((r) => ({
-      '@type': 'Review',
-      author: { '@type': 'Person', name: r.author },
-      reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
-      reviewBody: r.comment,
-    })),
+    ...(product.reviewCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: product.rating,
+            reviewCount: product.reviewCount,
+          },
+          review: product.reviews.slice(0, 3).map((r) => ({
+            '@type': 'Review',
+            author: { '@type': 'Person', name: r.author },
+            reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5 },
+            reviewBody: r.comment,
+          })),
+        }
+      : {}),
   };
 
   return (
@@ -184,11 +189,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Image Gallery */}
           <div className="min-w-0 lg:col-span-5 space-y-3">
-            <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#F2EFE7] border border-[#E7E0D0]">
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              className="relative aspect-square w-full rounded-2xl overflow-hidden bg-[#F2EFE7] border border-[#E7E0D0] block cursor-zoom-in group"
+              aria-label={`Zoom image of ${product.name}`}
+            >
               <img
                 src={product.image}
                 alt={`${product.name} — ${product.originCity}`}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               {discount && (
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#B42318] text-white text-xs font-extrabold">
@@ -200,13 +210,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                   {product.badge}
                 </span>
               )}
-            </div>
+              <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-white/90 text-[#141A16] text-[10px] font-bold shadow-xs">
+                Tap to zoom
+              </span>
+            </button>
 
             <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-3.5 flex items-center justify-between gap-2 text-xs">
               <div>
                 <p className="font-bold text-[#141A16]">{product.artisanWorkshop}</p>
                 <p className="text-[#6B736C]">
-                  {product.soldCount}+ sold nationwide •{' '}
+                  {product.soldCount > 0 ? `${product.soldCount} sold • ` : ''}
                   <strong className={product.stock <= 10 ? 'text-[#B42318]' : 'text-[#0B5D3B]'}>
                     {product.stock > 0 ? `${product.stock} in stock` : 'Sold out'}
                   </strong>
@@ -251,25 +264,37 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
               </h1>
 
               <div className="flex flex-wrap items-center gap-3 mt-2.5">
-                <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5].map((s) => (
-                    <Star
-                      key={s}
-                      className={`w-4 h-4 ${
-                        s <= Math.round(product.rating)
-                          ? 'fill-[#C8922A] text-[#C8922A]'
-                          : 'text-[#DED6C4]'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('reviews')}
-                  className="text-xs font-semibold text-[#5C645E] hover:text-[#0B5D3B] underline cursor-pointer"
-                >
-                  {product.rating} ({product.reviewCount} verified reviews)
-                </button>
+                {product.reviewCount > 0 ? (
+                  <>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-4 h-4 ${
+                            s <= Math.round(product.rating)
+                              ? 'fill-[#C8922A] text-[#C8922A]'
+                              : 'text-[#DED6C4]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('reviews')}
+                      className="text-xs font-semibold text-[#5C645E] hover:text-[#0B5D3B] underline cursor-pointer"
+                    >
+                      {product.rating} ({product.reviewCount} review{product.reviewCount > 1 ? 's' : ''})
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('reviews')}
+                    className="text-xs font-semibold text-[#0B5D3B] hover:underline cursor-pointer"
+                  >
+                    No customer reviews yet — Be the first to review →
+                  </button>
+                )}
               </div>
             </div>
 
@@ -529,32 +554,43 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
             {activeTab === 'reviews' && (
               <div className="grid lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 space-y-3">
-                  {product.reviews.map((rev) => (
-                    <div
-                      key={rev.id}
-                      className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-4"
-                    >
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-bold text-[#141A16]">
-                          {rev.author} • <span className="text-[#0B5D3B]">{rev.city}</span>
-                        </span>
-                        <span className="text-[#8E958F]">{rev.date}</span>
-                      </div>
-                      <div className="flex gap-0.5 mb-2">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <Star
-                            key={n}
-                            className={`w-3.5 h-3.5 ${
-                              n <= rev.rating
-                                ? 'fill-[#C8922A] text-[#C8922A]'
-                                : 'text-[#DED6C4]'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <p className="text-sm text-[#323A34]">{rev.comment}</p>
+                  {product.reviews.length === 0 ? (
+                    <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-6 text-center">
+                      <p className="text-sm font-bold text-[#141A16]">
+                        No customer reviews yet for {product.name}
+                      </p>
+                      <p className="text-xs text-[#6B736C] mt-1">
+                        Share your genuine feedback on fabric, craft quality, or delivery using the form.
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    product.reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-4"
+                      >
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <span className="font-bold text-[#141A16]">
+                            {rev.author} • <span className="text-[#0B5D3B]">{rev.city}</span>
+                          </span>
+                          <span className="text-[#8E958F]">{rev.date}</span>
+                        </div>
+                        <div className="flex gap-0.5 mb-2">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-3.5 h-3.5 ${
+                                n <= rev.rating
+                                  ? 'fill-[#C8922A] text-[#C8922A]'
+                                  : 'text-[#DED6C4]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-sm text-[#323A34]">{rev.comment}</p>
+                      </div>
+                    ))
+                  )}
                 </div>
 
                 <form
@@ -636,6 +672,32 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
           ))}
         </div>
       </section>
+
+      {/* Image Zoom Lightbox */}
+      {zoomOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setZoomOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Zoomed view of ${product.name}`}
+        >
+          <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={product.image}
+              alt={product.name}
+              className="w-full max-h-[85vh] object-contain rounded-2xl bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => setZoomOpen(false)}
+              className="mt-3 mx-auto block px-5 py-2 rounded-full bg-white text-[#141A16] text-xs font-bold cursor-pointer"
+            >
+              Close Preview
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

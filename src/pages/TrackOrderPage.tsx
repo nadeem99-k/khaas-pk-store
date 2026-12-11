@@ -5,13 +5,14 @@ import {
   Truck,
   MapPin,
   Clock,
-  RefreshCw,
   Gift,
   Printer,
   AlertCircle,
+  ShoppingBag,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { CITY_DELIVERY_ESTIMATES } from '../data/storeData';
 import { formatPrice } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
@@ -29,12 +30,11 @@ export const TrackOrderPage: React.FC = () => {
     orders,
     trackedOrderId,
     setTrackedOrderId,
-    advanceOrderStatus,
     currency,
   } = useStore();
   const { query } = useRouter();
 
-  const [queryId, setQueryId] = useState(trackedOrderId || 'KHS-1042');
+  const [queryId, setQueryId] = useState(trackedOrderId || orders[0]?.orderId || '');
 
   useEffect(() => {
     const paramId = query.get('id');
@@ -42,11 +42,16 @@ export const TrackOrderPage: React.FC = () => {
       const upper = paramId.trim().toUpperCase();
       setQueryId(upper);
       setTrackedOrderId(upper);
+    } else if (!trackedOrderId && orders[0]?.orderId) {
+      setQueryId(orders[0].orderId);
+      setTrackedOrderId(orders[0].orderId);
     }
-  }, [query, setTrackedOrderId]);
+  }, [query, orders, trackedOrderId, setTrackedOrderId]);
 
   const lookupId = (trackedOrderId || queryId).trim().toUpperCase();
-  const activeOrder = orders.find((o) => o.orderId.toUpperCase() === lookupId) || null;
+  const activeOrder = lookupId
+    ? orders.find((o) => o.orderId.toUpperCase() === lookupId) || null
+    : null;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +67,7 @@ export const TrackOrderPage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Track Your Pakistani Parcel (TCS & Leopards COD) | Khaas.pk"
-        description="Track your Khaas.pk order live with TCS Express and Leopards Courier updates across Lahore, Karachi, Islamabad, Peshawar, Multan, and 120+ Pakistani cities."
+        description="Track your Khaas.pk order with TCS Express and Leopards Courier updates across Lahore, Karachi, Islamabad, Peshawar, Multan, and 120+ Pakistani cities."
         canonicalPath="/track-order"
         jsonLd={buildBreadcrumbJsonLd(breadcrumbs)}
       />
@@ -73,14 +78,14 @@ export const TrackOrderPage: React.FC = () => {
         <div className="flex items-center gap-2.5 text-[#0B5D3B] mb-1">
           <PackageSearch className="w-5 h-5" />
           <span className="text-xs font-bold uppercase tracking-widest">
-            Live Courier Status
+            Order Lookup &amp; Parcel Status
           </span>
         </div>
         <h1 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#141A16]">
           Track Your Pakistani Parcel
         </h1>
         <p className="text-sm text-[#5C645E] mt-1">
-          Enter your Khaas.pk Order ID (try demo ID <strong>KHS-1042</strong>) for real-time TCS / Leopards tracking.
+          Enter your Khaas.pk Order ID to view courier assignment, dispatch steps, and your printable invoice.
         </p>
       </div>
 
@@ -91,7 +96,7 @@ export const TrackOrderPage: React.FC = () => {
             type="text"
             value={queryId}
             onChange={(e) => setQueryId(e.target.value)}
-            placeholder="Enter Order ID (e.g. KHS-1042)"
+            placeholder="Enter your Order ID (e.g. KHS-XXXX)"
             aria-label="Order ID"
             className="flex-1 px-4 py-3 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm font-semibold uppercase outline-none focus:border-[#0B5D3B]"
           />
@@ -103,10 +108,10 @@ export const TrackOrderPage: React.FC = () => {
           </button>
         </form>
 
-        {/* Quick Order Pills */}
+        {/* Your Placed Orders */}
         {orders.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-[#6B736C] font-semibold">Recent Orders:</span>
+            <span className="text-xs text-[#6B736C] font-semibold">Your Orders:</span>
             {orders.map((o) => (
               <button
                 key={o.orderId}
@@ -127,14 +132,30 @@ export const TrackOrderPage: React.FC = () => {
           </div>
         )}
 
-        {!activeOrder ? (
+        {orders.length === 0 ? (
+          <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-8 sm:p-10 text-center space-y-3">
+            <ShoppingBag className="w-8 h-8 text-[#0B5D3B] mx-auto" />
+            <p className="font-bold text-base text-[#141A16]">
+              No orders placed yet
+            </p>
+            <p className="text-xs sm:text-sm text-[#6B736C] max-w-md mx-auto">
+              Once you complete checkout, your real Order ID, courier tracking number, and itemized receipt will appear right here.
+            </p>
+            <Link
+              to="/shop"
+              className="inline-block mt-2 px-6 py-2.5 rounded-full bg-[#0B5D3B] text-white text-xs font-bold"
+            >
+              Browse Shop
+            </Link>
+          </div>
+        ) : !activeOrder ? (
           <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-8 text-center space-y-2">
             <AlertCircle className="w-8 h-8 text-[#C8922A] mx-auto" />
             <p className="font-bold text-base text-[#141A16]">
-              No parcel found for “{lookupId || '—'}”
+              No order found for “{lookupId || '—'}”
             </p>
             <p className="text-xs text-[#6B736C]">
-              Check your Order ID or select one of your recent orders above (demo: KHS-1042).
+              Check your Order ID or select one of your placed orders above.
             </p>
           </div>
         ) : (
@@ -148,7 +169,12 @@ export const TrackOrderPage: React.FC = () => {
                   Order #{activeOrder.orderId}
                 </h2>
                 <p className="text-xs text-[#6B736C] font-mono">
-                  AWB: {activeOrder.trackingNumber}
+                  AWB: {activeOrder.trackingNumber} • Placed{' '}
+                  {new Date(activeOrder.createdAt).toLocaleDateString('en-PK', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
                 </p>
               </div>
               <div className="text-left sm:text-right">
@@ -157,10 +183,16 @@ export const TrackOrderPage: React.FC = () => {
                   {TRACKING_STEPS[activeOrder.statusStep]}
                 </span>
                 <p className="text-sm font-bold text-[#141A16] mt-1">
-                  {formatPrice(activeOrder.totalPKR, currency)}
+                  {formatPrice(activeOrder.totalPKR, currency)} ({activeOrder.paymentMethod.toUpperCase()})
                 </p>
               </div>
             </div>
+
+            {CITY_DELIVERY_ESTIMATES[activeOrder.city] && (
+              <p className="text-xs font-semibold text-[#0B5D3B] bg-[#0B5D3B]/10 px-3.5 py-2 rounded-xl">
+                Estimated Transit for {activeOrder.city}: {CITY_DELIVERY_ESTIMATES[activeOrder.city]}
+              </p>
+            )}
 
             {/* 5-step Timeline */}
             <div className="space-y-3">
@@ -196,7 +228,7 @@ export const TrackOrderPage: React.FC = () => {
                       </span>
                       {current && (
                         <span className="text-[11px] font-bold text-[#C8922A]">
-                          Latest Update
+                          Current Stage
                         </span>
                       )}
                     </div>
@@ -207,20 +239,12 @@ export const TrackOrderPage: React.FC = () => {
 
             {/* Action Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E7E0D0]">
-              {activeOrder.statusStep < 4 ? (
-                <button
-                  type="button"
-                  onClick={() => advanceOrderStatus(activeOrder.orderId)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B5D3B]/10 hover:bg-[#0B5D3B] text-[#0B5D3B] hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Simulate Next Courier Scan
-                </button>
-              ) : (
-                <span className="text-xs font-bold text-[#0B5D3B]">
-                  ✓ Parcel delivered and signed
-                </span>
-              )}
+              <Link
+                to="/admin"
+                className="text-xs font-bold text-[#0B5D3B] hover:underline"
+              >
+                Update dispatch status in Store Manager →
+              </Link>
 
               <button
                 type="button"
@@ -279,12 +303,6 @@ export const TrackOrderPage: React.FC = () => {
             </div>
           </div>
         )}
-
-        <div className="text-center pt-2">
-          <Link to="/shop" className="text-xs font-bold text-[#0B5D3B] hover:underline">
-            Continue Shopping Pakistani Collections →
-          </Link>
-        </div>
       </div>
     </div>
   );

@@ -93,10 +93,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             <MapPin className="w-3 h-3" />
             {product.originCity}
           </span>
-          <span className="inline-flex items-center gap-1">
-            <Star className="w-3 h-3 fill-[#C8922A] text-[#C8922A]" />
-            {product.rating} ({product.reviewCount})
-          </span>
+          {product.reviewCount > 0 ? (
+            <span className="inline-flex items-center gap-1">
+              <Star className="w-3 h-3 fill-[#C8922A] text-[#C8922A]" />
+              {product.rating} ({product.reviewCount})
+            </span>
+          ) : (
+            <span className="text-[10px] font-bold text-[#8E958F]">
+              {product.soldCount > 0 ? `${product.soldCount} sold` : 'Authentic Craft'}
+            </span>
+          )}
         </div>
 
         <Link

@@ -186,7 +186,7 @@ export const CheckoutPage: React.FC = () => {
       createdAt: new Date().toISOString(),
       customerName: fullName.trim(),
       phone: phone.trim(),
-      email: email.trim() || 'customer@khaas.pk',
+      email: email.trim(),
       city,
       province,
       address: address.trim(),
@@ -348,7 +348,7 @@ export const CheckoutPage: React.FC = () => {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.pk"
+                      placeholder="name@domain.com"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
                     />
                   </div>
@@ -675,7 +675,7 @@ export const CheckoutPage: React.FC = () => {
                       maxLength={19}
                       value={cardNumber}
                       onChange={(e) => setCardNumber(e.target.value)}
-                      placeholder="4242 4242 4242 4242"
+                      placeholder="•••• •••• •••• ••••"
                       className="sm:col-span-2 px-3.5 py-2.5 rounded-xl bg-white border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
                     />
                     <input

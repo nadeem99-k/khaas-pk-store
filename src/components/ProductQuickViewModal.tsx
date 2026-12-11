@@ -241,13 +241,19 @@ export const ProductQuickViewModal: React.FC = () => {
             </h2>
 
             <div className="flex flex-wrap items-center gap-3 mt-2">
-              <div className="flex items-center gap-1">
-                <Star className="w-4 h-4 fill-[#C8922A] text-[#C8922A]" />
-                <span className="text-sm font-bold">{product.rating}</span>
-                <span className="text-xs text-[#6B736C]">
-                  ({product.reviewCount} verified reviews)
+              {product.reviewCount > 0 ? (
+                <div className="flex items-center gap-1">
+                  <Star className="w-4 h-4 fill-[#C8922A] text-[#C8922A]" />
+                  <span className="text-sm font-bold">{product.rating}</span>
+                  <span className="text-xs text-[#6B736C]">
+                    ({product.reviewCount} review{product.reviewCount > 1 ? 's' : ''})
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-[#6B736C]">
+                  No reviews yet
                 </span>
-              </div>
+              )}
               <span
                 className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                   product.stock <= 10
@@ -255,7 +261,8 @@ export const ProductQuickViewModal: React.FC = () => {
                     : 'text-[#0B5D3B] bg-[#0B5D3B]/10'
                 }`}
               >
-                {product.stock > 0 ? `${product.stock} in stock` : 'Sold out'} • {product.soldCount}+ sold
+                {product.stock > 0 ? `${product.stock} in stock` : 'Sold out'}
+                {product.soldCount > 0 ? ` • ${product.soldCount} sold` : ''}
               </span>
             </div>
 

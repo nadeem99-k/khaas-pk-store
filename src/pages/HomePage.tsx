@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ShieldCheck,
@@ -43,35 +43,24 @@ const CATEGORY_ICONS: Record<CategoryId, React.ReactNode> = {
   gourmet: <Coffee className="w-5 h-5" />,
 };
 
-const TESTIMONIALS = [
-  {
-    name: 'Mahnoor Zubair',
-    city: 'DHA Phase 6, Karachi',
-    quote:
-      'Ordered the Emerald Lawn suit and Multani pottery vase on Thursday — received both on Friday afternoon via TCS. Packaging and fabric quality easily beat high-street malls.',
-  },
-  {
-    name: 'Omer Farooq Cheema',
-    city: 'F-7/2, Islamabad',
-    quote:
-      'Finally an online Pakistani store that respects authentic artisans. The Swati wool shawl and Sultan-e-Oud attar are extraordinary gifts.',
-  },
-  {
-    name: 'Sadia & Tariq',
-    city: 'Model Town, Lahore',
-    quote:
-      'Paid via JazzCash on checkout and got instant WhatsApp confirmation. The Peshawari chappal sizing was accurate and super comfortable.',
-  },
-];
+function getSecondsUntilPktMidnight(): number {
+  const pktOffsetMs = 5 * 60 * 60 * 1000;
+  const nowPkt = new Date(Date.now() + pktOffsetMs);
+  const secondsPassed =
+    nowPkt.getUTCHours() * 3600 +
+    nowPkt.getUTCMinutes() * 60 +
+    nowPkt.getUTCSeconds();
+  return Math.max(0, 86400 - secondsPassed);
+}
 
 export const HomePage: React.FC = () => {
-  const { products, currency, addToCart, pushToast, applyPromoCode } = useStore();
+  const { products, orders, currency, addToCart, pushToast, applyPromoCode } = useStore();
 
   const spotlightList = products.filter((p) =>
     ['prod-1', 'prod-10', 'prod-11', 'prod-9'].includes(p.id)
   );
   const [spotIdx, setSpotIdx] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(5 * 3600 + 42 * 60 + 18);
+  const [secondsLeft, setSecondsLeft] = useState<number>(() => getSecondsUntilPktMidnight());
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState<boolean>(() => {
     try {
@@ -91,7 +80,7 @@ export const HomePage: React.FC = () => {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 5 * 3600 + 42 * 60 + 18));
+      setSecondsLeft(getSecondsUntilPktMidnight());
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -101,6 +90,24 @@ export const HomePage: React.FC = () => {
     .filter((p) => p.badge === 'Flash Deal' || p.badge === 'Best Seller')
     .slice(0, 3);
   const featuredProducts = products.slice(0, 4);
+
+  const uniqueOriginCitiesCount = useMemo(
+    () => new Set(products.map((p) => p.originCity)).size,
+    [products]
+  );
+
+  // Real reviews submitted by shoppers across the catalog
+  const liveReviews = useMemo(() => {
+    return products
+      .flatMap((p) =>
+        p.reviews.map((r) => ({
+          ...r,
+          productName: p.name,
+          productSlug: p.slug,
+        }))
+      )
+      .slice(0, 3);
+  }, [products]);
 
   const hours = String(Math.floor(secondsLeft / 3600)).padStart(2, '0');
   const mins = String(Math.floor((secondsLeft % 3600) / 60)).padStart(2, '0');
@@ -146,7 +153,9 @@ export const HomePage: React.FC = () => {
             <div className="min-w-0 lg:col-span-6 space-y-5 sm:space-y-6 animate-fade-up">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0B5D3B]/10 border border-[#0B5D3B]/20 text-[#0B5D3B] text-[11px] sm:text-xs font-semibold tracking-wide max-w-full">
                 <span className="w-2 h-2 rounded-full bg-[#0B5D3B] animate-pulse shrink-0" />
-                <span className="break-words">NEW SEASON • LAHORE • MULTAN • PESHAWAR • HUNZA</span>
+                <span className="break-words">
+                  LAHORE • MULTAN • PESHAWAR • HUNZA • SWAT
+                </span>
               </div>
 
               <h1 className="font-serif-editorial text-3xl sm:text-5xl xl:text-6xl font-bold text-[#141A16] leading-[1.08] tracking-tight">
@@ -219,12 +228,14 @@ export const HomePage: React.FC = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#141A16]/70 via-[#141A16]/10 to-transparent" />
 
-                {/* Top Right Rating Pill */}
+                {/* Top Right Real Catalog Pill */}
                 <div className="absolute top-3 right-3 sm:top-4 sm:right-4 bg-white/95 backdrop-blur-md px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-lg flex items-center gap-2">
-                  <Star className="w-4 h-4 fill-[#C8922A] text-[#C8922A]" />
-                  <div className="text-[11px] sm:text-xs">
-                    <span className="font-bold text-[#141A16]">4.9 / 5.0</span>
-                    <span className="text-[#6B736C] ml-1 hidden sm:inline">(12,400+ orders)</span>
+                  <MapPin className="w-4 h-4 text-[#0B5D3B]" />
+                  <div className="text-[11px] sm:text-xs font-bold text-[#141A16]">
+                    {products.length} Creations • {uniqueOriginCitiesCount} Cities
+                    {orders.length > 0 && (
+                      <span className="text-[#0B5D3B] ml-1.5">• {orders.length} Order{orders.length > 1 ? 's' : ''}</span>
+                    )}
                   </div>
                 </div>
 
@@ -278,7 +289,7 @@ export const HomePage: React.FC = () => {
                 )}
               </div>
 
-              {/* Mobile Spotlight Card (stacked below image to prevent overlap) */}
+              {/* Mobile Spotlight Card */}
               {spotlightProduct && (
                 <div className="sm:hidden mt-3 bg-white rounded-2xl p-3 shadow-md border border-[#E7E0D0] flex items-center justify-between gap-2.5">
                   <img
@@ -371,129 +382,120 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Flash Sale Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
-        <div className="rounded-3xl bg-gradient-to-br from-[#141A16] via-[#17281F] to-[#0B5D3B] text-white p-5 sm:p-8 shadow-xl relative overflow-hidden">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C8922A]/20 border border-[#C8922A]/40 text-[#F4C465] text-xs font-bold uppercase tracking-wider mb-2">
-                <Flame className="w-3.5 h-3.5 fill-[#F4C465]" />
-                Aaj Ki Khaas Offer • Flash Sale
+      {/* Daily PKT Midnight Deals Banner */}
+      {flashProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+          <div className="rounded-3xl bg-gradient-to-br from-[#141A16] via-[#17281F] to-[#0B5D3B] text-white p-5 sm:p-8 shadow-xl relative overflow-hidden">
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C8922A]/20 border border-[#C8922A]/40 text-[#F4C465] text-xs font-bold uppercase tracking-wider mb-2">
+                  <Flame className="w-3.5 h-3.5 fill-[#F4C465]" />
+                  Aaj Ki Khaas Offer • Today’s Deals
+                </div>
+                <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold">
+                  Limited-Batch Pakistani Signatures
+                </h2>
               </div>
-              <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold">
-                Limited-Batch Pakistani Signatures
-              </h2>
+
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-1.5 text-xs text-emerald-100">
+                  <Clock className="w-4 h-4 text-[#F4C465]" />
+                  <span>Ends midnight PKT:</span>
+                </div>
+                <div className="flex items-center gap-1.5 font-mono text-xs sm:text-base font-bold">
+                  <span className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                    {hours}h
+                  </span>
+                  <span>:</span>
+                  <span className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15">
+                    {mins}m
+                  </span>
+                  <span>:</span>
+                  <span className="px-2.5 py-1.5 rounded-lg bg-[#C8922A] text-[#141A16]">
+                    {secs}s
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              <div className="flex items-center gap-1.5 text-xs text-emerald-100">
-                <Clock className="w-4 h-4 text-[#F4C465]" />
-                <span>Ends in:</span>
-              </div>
-              <div className="flex items-center gap-1.5 font-mono text-xs sm:text-base font-bold">
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15">
-                  {hours}h
-                </span>
-                <span>:</span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15">
-                  {mins}m
-                </span>
-                <span>:</span>
-                <span className="px-2.5 py-1.5 rounded-lg bg-[#C8922A] text-[#141A16]">
-                  {secs}s
-                </span>
-              </div>
-            </div>
-          </div>
+            <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4">
+              {flashProducts.map((product) => {
+                const discount = getDiscountPercent(product.pricePKR, product.originalPricePKR);
 
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4">
-            {flashProducts.map((product) => {
-              const discount = getDiscountPercent(product.pricePKR, product.originalPricePKR);
-              const claimedPct = Math.min(
-                92,
-                Math.max(55, Math.round((product.soldCount % 100) * 0.4 + 55))
-              );
-
-              return (
-                <div
-                  key={product.id}
-                  className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-3.5 flex gap-3.5 items-center hover:bg-white/15 transition-colors"
-                >
-                  <Link
-                    to={`/product/${product.slug}`}
-                    className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-white shrink-0 relative group"
+                return (
+                  <div
+                    key={product.id}
+                    className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-3.5 flex gap-3.5 items-center hover:bg-white/15 transition-colors"
                   >
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    {discount && (
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#C8922A] text-[#141A16] text-[10px] font-extrabold">
-                        -{discount}%
-                      </span>
-                    )}
-                  </Link>
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] text-emerald-200 font-medium">
-                      {product.originCity}
-                    </p>
-                    <h3 className="text-sm font-bold text-white truncate">
-                      <Link to={`/product/${product.slug}`} className="hover:text-[#F4C465]">
-                        {product.name}
-                      </Link>
-                    </h3>
-                    <div className="flex items-baseline gap-2 mt-1">
-                      <span className="text-base font-extrabold text-[#F4C465]">
-                        {formatPrice(product.pricePKR, currency)}
-                      </span>
-                      {product.originalPricePKR && (
-                        <span className="text-xs text-stone-300 line-through">
-                          {formatPrice(product.originalPricePKR, currency)}
+                    <Link
+                      to={`/product/${product.slug}`}
+                      className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-white shrink-0 relative group"
+                    >
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      {discount && (
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#C8922A] text-[#141A16] text-[10px] font-extrabold">
+                          -{discount}%
                         </span>
                       )}
-                    </div>
+                    </Link>
 
-                    <div className="mt-2">
-                      <div className="flex justify-between text-[10px] text-emerald-100 mb-1">
-                        <span>{claimedPct}% claimed</span>
-                        <span>Only {product.stock} left</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[11px] text-emerald-200 font-medium">
+                        {product.originCity}
+                      </p>
+                      <h3 className="text-sm font-bold text-white truncate">
+                        <Link to={`/product/${product.slug}`} className="hover:text-[#F4C465]">
+                          {product.name}
+                        </Link>
+                      </h3>
+                      <div className="flex items-baseline gap-2 mt-1">
+                        <span className="text-base font-extrabold text-[#F4C465]">
+                          {formatPrice(product.pricePKR, currency)}
+                        </span>
+                        {product.originalPricePKR && (
+                          <span className="text-xs text-stone-300 line-through">
+                            {formatPrice(product.originalPricePKR, currency)}
+                          </span>
+                        )}
                       </div>
-                      <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#F4C465]"
-                          style={{ width: `${claimedPct}%` }}
-                        />
-                      </div>
-                    </div>
 
-                    <div className="flex items-center gap-2 mt-2.5">
-                      <button
-                        type="button"
-                        onClick={() => addToCart(product)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white text-[#141A16] hover:bg-[#F4C465] text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        Grab Deal
-                      </button>
-                      <Link
-                        to={`/product/${product.slug}`}
-                        className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
-                      >
-                        Details
-                      </Link>
+                      <p className="text-[11px] text-emerald-100 mt-1.5">
+                        {product.stock > 0 ? `${product.stock} in stock` : 'Sold out'}
+                        {product.soldCount > 0 ? ` • ${product.soldCount} sold` : ''}
+                      </p>
+
+                      <div className="flex items-center gap-2 mt-2.5">
+                        <button
+                          type="button"
+                          disabled={product.stock <= 0}
+                          onClick={() => addToCart(product)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-white text-[#141A16] hover:bg-[#F4C465] disabled:opacity-50 text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          {product.stock > 0 ? 'Add to Bag' : 'Sold Out'}
+                        </button>
+                        <Link
+                          to={`/product/${product.slug}`}
+                          className="py-2 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
+                        >
+                          Details
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Featured Best Sellers Preview */}
+      {/* Featured Creations */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
           <div>
@@ -501,7 +503,7 @@ export const HomePage: React.FC = () => {
               Signature Creations
             </p>
             <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#141A16] mt-0.5">
-              Most Loved Across Pakistan
+              Curated Workshop Releases
             </h2>
           </div>
           <Link
@@ -592,39 +594,56 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Customer Reviews */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10">
-        <div className="text-center max-w-xl mx-auto mb-7">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
-            Trusted Nationwide
-          </p>
-          <h2 className="font-serif-editorial text-3xl font-bold text-[#141A16] mt-1">
-            Loved Across 120+ Pakistani Cities
-          </h2>
-        </div>
+      {/* Live Customer Reviews (only renders submitted reviews, never fake testimonials) */}
+      {liveReviews.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10">
+          <div className="text-center max-w-xl mx-auto mb-7">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
+              Verified Feedback
+            </p>
+            <h2 className="font-serif-editorial text-3xl font-bold text-[#141A16] mt-1">
+              Recent Customer Reviews
+            </h2>
+          </div>
 
-        <div className="grid md:grid-cols-3 gap-5">
-          {TESTIMONIALS.map((t) => (
-            <div
-              key={t.name}
-              className="rounded-3xl bg-white border border-[#E7E0D0] p-6 shadow-xs flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex gap-1 mb-3">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Star key={n} className="w-4 h-4 fill-[#C8922A] text-[#C8922A]" />
-                  ))}
+          <div className="grid md:grid-cols-3 gap-5">
+            {liveReviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="rounded-3xl bg-white border border-[#E7E0D0] p-6 shadow-xs flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex gap-1 mb-3">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star
+                        key={n}
+                        className={`w-4 h-4 ${
+                          n <= rev.rating
+                            ? 'fill-[#C8922A] text-[#C8922A]'
+                            : 'text-[#DED6C4]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-sm text-[#323A34] leading-relaxed">“{rev.comment}”</p>
                 </div>
-                <p className="text-sm text-[#323A34] leading-relaxed">“{t.quote}”</p>
+                <div className="mt-5 pt-4 border-t border-[#F2EDE2] flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-[#141A16]">{rev.author}</p>
+                    <p className="text-xs text-[#0B5D3B] font-medium">{rev.city}</p>
+                  </div>
+                  <Link
+                    to={`/product/${rev.productSlug}`}
+                    className="text-xs font-semibold text-[#5C645E] hover:text-[#0B5D3B] truncate max-w-[140px]"
+                  >
+                    {rev.productName}
+                  </Link>
+                </div>
               </div>
-              <div className="mt-5 pt-4 border-t border-[#F2EDE2]">
-                <p className="text-sm font-bold text-[#141A16]">{t.name}</p>
-                <p className="text-xs text-[#0B5D3B] font-medium">{t.city}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Newsletter Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-12">
