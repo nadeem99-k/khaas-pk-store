@@ -1,5 +1,7 @@
 -- Khaas.pk PostgreSQL Production Schema
--- Run automatically on cold start by api/_lib/db.js or manually via psql.
+-- Run all at once in Neon / Supabase SQL Editor, or automatically on cold start by api/_lib/db.js.
+
+BEGIN;
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
@@ -63,6 +65,8 @@ CREATE TABLE IF NOT EXISTS orders (
   timeline JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key TEXT UNIQUE;
+
 CREATE INDEX IF NOT EXISTS idx_orders_phone_norm ON orders (phone_norm);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at DESC);
 
@@ -122,3 +126,5 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   email TEXT NOT NULL UNIQUE
 );
+
+COMMIT;
