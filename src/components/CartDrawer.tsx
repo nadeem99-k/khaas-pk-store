@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   ShoppingBag,
@@ -55,6 +55,10 @@ export const CartDrawer: React.FC = () => {
   const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
   const afterDiscount = Math.max(0, cartSubtotalPKR - discountPKR);
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - afterDiscount);
+
+  useEffect(() => {
+    setPromoError('');
+  }, [totalQty, cartSubtotalPKR, discountPKR, promoCode]);
   const progressPct = Math.min(
     100,
     Math.round((afterDiscount / FREE_DELIVERY_THRESHOLD_PKR) * 100)
@@ -98,7 +102,11 @@ export const CartDrawer: React.FC = () => {
             <div>
               <h2 className="font-bold text-base text-[#141A16]">Your Shopping Bag</h2>
               <p className="text-xs text-[#5C645E]">
-                {`${totalQty} ${totalQty === 1 ? 'item' : 'items'} • Standard shipping ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)}`}
+                {`${totalQty} ${totalQty === 1 ? 'item' : 'items'} • ${
+                  remainingForFree === 0
+                    ? 'Free shipping unlocked'
+                    : `Standard shipping ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)}`
+                }`}
               </p>
             </div>
           </div>

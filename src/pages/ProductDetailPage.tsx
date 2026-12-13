@@ -66,8 +66,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
     addToCart,
     wishlist,
     toggleWishlist,
-    verifyOrderForReview,
-    addProductReview,
+    submitProductReview,
     pushToast,
     recordProductView,
   } = useStore();
@@ -95,11 +94,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
   const [revOrderId, setRevOrderId] = useState('');
   const [revPhone, setRevPhone] = useState('');
   const [revError, setRevError] = useState('');
+  const [revSuccess, setRevSuccess] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
     if (product) {
-      // Do not pre-select size for multi-size products
-      setSelectedSize(product.sizes.length === 1 ? product.sizes[0] : '');
+      const defaultSize =
+        product.sizes.length === 1 || !['fashion', 'footwear', 'shawls'].includes(product.category)
+          ? product.sizes.find((s) => getSizeStock(product, s) > 0) || product.sizes[0]
+          : '';
+      setSelectedSize(defaultSize);
       setSelectedColor(product.colors[0]?.label || 'Standard');
       setActivePhotoIdx(0);
       setQty(1);
@@ -229,27 +233,37 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
     }
   };
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingReview) return;
+    setRevSuccess('');
     if (!revName.trim() || !revComment.trim() || !revOrderId.trim() || !revPhone.trim()) {
       setRevError('Please enter your name, review, Order ID, and registered mobile number.');
       return;
     }
-    const isVerified = verifyOrderForReview(product.id, revOrderId, revPhone);
-    if (!isVerified) {
-      setRevError(
-        'No matching order found for this product. Verified reviews require a valid Order ID and matching mobile number.'
-      );
-      return;
-    }
     setRevError('');
-    addProductReview(product.id, {
+    setSubmittingReview(true);
+    const res = await submitProductReview({
+      productId: product.id,
+      orderId: revOrderId.trim().toUpperCase(),
+      mobile: revPhone.trim(),
       author: revName.trim(),
       city: revCity,
       rating: revRating,
       comment: revComment.trim(),
-      verified: true,
     });
+    setSubmittingReview(false);
+    if (!res.ok) {
+      setRevError(
+        res.error ||
+          'No matching delivered order found for this product. Verified reviews require a delivered Order ID and matching mobile number.'
+      );
+      return;
+    }
+    setRevSuccess(
+      res.message ||
+        'Your Verified Buyer review entered our moderation queue and will appear once approved by staff.'
+    );
     setRevName('');
     setRevComment('');
     setRevOrderId('');
@@ -709,8 +723,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
               </p>
               <p className="text-[11px] text-[#4A524C]">
                 {isCustomStitched
-                  ? `Dispatch: 5–7 working days (Custom Stitched) + Courier transit: ${cityEst.minDays}–${cityEst.maxDays} working days (${cityEst.label}). Mon–Fri working days only.`
-                  : `Dispatch: 1–2 working days + Courier transit: ${cityEst.minDays}–${cityEst.maxDays} working days (${cityEst.label}). Mon–Fri working days only.`}
+                  ? `Dispatch: 5–7 working days (Custom Stitched) + Courier transit: ${cityEst.minDays}–${cityEst.maxDays} working days (${cityEst.label}). Mon–Fri working days (excl. public holidays).`
+                  : `Dispatch: 1–2 working days + Courier transit: ${cityEst.minDays}–${cityEst.maxDays} working days (${cityEst.label}). Mon–Fri working days (excl. public holidays).`}
               </p>
               <p className="text-[11px] text-[#4A524C]">
                 {`Standard delivery fee: ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} • Free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more (post-discount total).`}
@@ -979,11 +993,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                     />
                   </div>
                   <p className="text-[11px] text-[#4A524C]">
-                    Verified Buyer Reviews: Reviews are checked against your Order ID and mobile number before publishing and may not appear immediately.
+                    Verified Buyer Reviews: Order ID + registered mobile are verified against delivered orders in our database. Submitted reviews enter a moderation queue and publish only after staff approval.
                   </p>
                   {revError && (
                     <p className="text-xs font-semibold text-[#B42318] bg-[#B42318]/10 px-3 py-2 rounded-xl">
                       {revError}
+                    </p>
+                  )}
+                  {revSuccess && (
+                    <p className="text-xs font-semibold text-[#0B5D3B] bg-[#0B5D3B]/10 px-3 py-2 rounded-xl">
+                      {revSuccess}
                     </p>
                   )}
 
@@ -1017,10 +1036,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                   />
                   <button
                     type="submit"
-                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#141A16] hover:bg-[#0B5D3B] text-white text-xs font-bold cursor-pointer"
+                    disabled={submittingReview}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#141A16] hover:bg-[#0B5D3B] disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    Submit Review
+                    {submittingReview ? 'Submitting...' : 'Submit Review'}
                   </button>
                 </form>
               </div>

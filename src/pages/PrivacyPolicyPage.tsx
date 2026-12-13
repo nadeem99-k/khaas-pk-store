@@ -40,9 +40,9 @@ export const PrivacyPolicyPage: React.FC = () => {
           <h2 className="font-bold text-base text-[#141A16]">2. How We Use Your Information</h2>
           <ul className="list-disc pl-5 space-y-1">
             <li>To confirm Cash on Delivery (COD) orders via phone call or WhatsApp prior to dispatch.</li>
-            <li>To book and track shipments with TCS Express, Leopards Courier, or DHL International.</li>
+            <li>To book and track shipments within Pakistan via TCS Express or Leopards Courier.</li>
             <li>To process 7-day size exchanges, breakage replacements, or refunds.</li>
-            <li>Your cart, saved wishlist, and order history on this storefront are stored locally in your browser unless explicitly submitted to our concierge.</li>
+            <li>Submitted orders, customer delivery details, promo redemptions, and verified product reviews are persisted securely in our server database. Your shopping bag and saved wishlist stay in your browser local storage until checked out.</li>
           </ul>
         </section>
 

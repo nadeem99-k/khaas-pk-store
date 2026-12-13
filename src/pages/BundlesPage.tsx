@@ -4,7 +4,13 @@ import { useStore } from '../context/StoreContext';
 import { Link } from '../context/RouterContext';
 import { BUNDLE_OFFERS } from '../data/storeData';
 import { Product } from '../types';
-import { formatPrice, getSizeStock, getVariantPricePKR } from '../utils/currency';
+import {
+  formatPrice,
+  formatSelectedSizeLabel,
+  getSizeStock,
+  getVariantPricePKR,
+  isStitchedVariant,
+} from '../utils/currency';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
 
@@ -202,9 +208,18 @@ export const BundlesPage: React.FC = () => {
                               prod.sizes.length > 1 && <option value="">Select Size *</option>}
                             {prod.sizes.map((s) => {
                               const st = getSizeStock(prod, s);
+                              const delta = prod.sizePriceDeltaPKR?.[s] || 0;
+                              const stitched = isStitchedVariant(prod, s);
+                              const baseLabel = stitched ? formatSelectedSizeLabel(prod, s).replace(/^Stitched \((.+)\)$/, 'Stitched $1') : s;
+                              const optLabel =
+                                st <= 0
+                                  ? `${baseLabel} (Out)`
+                                  : delta > 0
+                                  ? `${baseLabel} (+${formatPrice(delta, currency)})`
+                                  : baseLabel;
                               return (
                                 <option key={s} value={s} disabled={st <= 0}>
-                                  {st <= 0 ? `${s} (Out)` : s}
+                                  {optLabel}
                                 </option>
                               );
                             })}

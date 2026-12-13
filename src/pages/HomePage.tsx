@@ -41,7 +41,7 @@ const CATEGORY_ICONS: Record<CategoryId, React.ReactNode> = {
 };
 
 export const HomePage: React.FC = () => {
-  const { products, orders, currency, pushToast } = useStore();
+  const { products, currency, pushToast } = useStore();
 
   const spotlightList = products.filter((p) =>
     ['prod-1', 'prod-10', 'prod-11', 'prod-9'].includes(p.id)
@@ -180,7 +180,7 @@ export const HomePage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-[#141A16]">TCS / Leopards</p>
-                    <p className="text-[11px] text-[#4A524C]">1–2 Days Metro</p>
+                    <p className="text-[11px] text-[#4A524C]">53 Verified Cities</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -210,9 +210,6 @@ export const HomePage: React.FC = () => {
                   <MapPin className="w-4 h-4 text-[#0B5D3B]" />
                   <div className="text-[11px] sm:text-xs font-bold text-[#141A16]">
                     {products.length} Creations • {uniqueOriginCitiesCount} Cities
-                    {orders.length > 0 && (
-                      <span className="text-[#0B5D3B] ml-1.5">• {orders.length} Order{orders.length > 1 ? 's' : ''}</span>
-                    )}
                   </div>
                 </div>
 

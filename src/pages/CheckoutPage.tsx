@@ -20,14 +20,15 @@ import {
   CITY_DELIVERY_ESTIMATES,
   COD_MAX_LIMIT_PKR,
   DEFAULT_CITY_ESTIMATE,
+  EXPRESS_ELIGIBLE_CITIES,
   FREE_DELIVERY_THRESHOLD_PKR,
   GIFT_WRAP_FEE_PKR,
   GIFT_WRAP_FREE_THRESHOLD_PKR,
-  METRO_SAME_DAY_CITIES,
   PAKISTAN_CITIES,
   PAKISTAN_PROVINCES,
   STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
+import { isVerifiedCity, normalizePkPhone } from '../../shared/catalogData';
 import { DeliveryMethod, OrderRecord, PaymentMethod } from '../types';
 import { formatPrice, formatSelectedSizeLabel, getEstimatedDateRange } from '../utils/currency';
 import { SeoHead } from '../components/SeoHead';
@@ -41,7 +42,6 @@ interface SavedAddress {
   email: string;
   province: string;
   city: string;
-  customCity?: string;
   address: string;
   landmark: string;
 }
@@ -60,7 +60,6 @@ function loadSavedAddress(): SavedAddress {
     email: '',
     province: '',
     city: '',
-    customCity: '',
     address: '',
     landmark: '',
   };
@@ -79,7 +78,7 @@ export const CheckoutPage: React.FC = () => {
     giftWrap,
     giftMessage,
     clearCart,
-    addOrder,
+    placeServerOrder,
     pushToast,
   } = useStore();
   const { navigate } = useRouter();
@@ -91,11 +90,15 @@ export const CheckoutPage: React.FC = () => {
   const [phone, setPhone] = useState(initialAddr.phone);
   const [email, setEmail] = useState(initialAddr.email);
   const [province, setProvince] = useState<string>(initialAddr.province || '');
-  const [city, setCity] = useState<string>(initialAddr.city || '');
-  const [customCity, setCustomCity] = useState<string>(initialAddr.customCity || '');
+  const [city, setCity] = useState<string>(
+    initialAddr.province && initialAddr.city && isVerifiedCity(initialAddr.province, initialAddr.city)
+      ? initialAddr.city
+      : ''
+  );
   const [address, setAddress] = useState(initialAddr.address);
   const [landmark, setLandmark] = useState(initialAddr.landmark);
   const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('standard');
   const [checkoutPromo, setCheckoutPromo] = useState('');
@@ -106,8 +109,8 @@ export const CheckoutPage: React.FC = () => {
   const [paymentProofRef, setPaymentProofRef] = useState('');
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
 
-  const resolvedCity = city === 'Other City / Town' ? customCity.trim() : city;
-  const isMetroCity = METRO_SAME_DAY_CITIES.includes(resolvedCity);
+  const resolvedCity = city;
+  const isMetroCity = EXPRESS_ELIGIBLE_CITIES.includes(resolvedCity);
   const cityEst = CITY_DELIVERY_ESTIMATES[resolvedCity] || DEFAULT_CITY_ESTIMATE;
   const hasCustomStitchedItem = cart.some(
     (item) =>
@@ -132,16 +135,15 @@ export const CheckoutPage: React.FC = () => {
   const handleProvinceChange = (nextProv: string) => {
     setProvince(nextProv);
     setCity('');
-    setCustomCity('');
   };
 
   const validateStep1 = () => {
-    const cleanPhone = phone.replace(/[\s-]/g, '');
+    const cleanPhone = normalizePkPhone(phone);
     if (!fullName.trim()) {
       setFormError('Please enter your full name.');
       return false;
     }
-    if (!/^(\+92|0)?3\d{9}$/.test(cleanPhone)) {
+    if (!/^03\d{9}$/.test(cleanPhone)) {
       setFormError('Enter a valid Pakistani mobile number (e.g. 0300-1234567) for COD confirmation.');
       return false;
     }
@@ -149,12 +151,8 @@ export const CheckoutPage: React.FC = () => {
       setFormError('Please select your province or territory.');
       return false;
     }
-    if (!city) {
-      setFormError('Please select your city.');
-      return false;
-    }
-    if (city === 'Other City / Town' && customCity.trim().length < 2) {
-      setFormError('Please enter your city or town name.');
+    if (!city || !isVerifiedCity(province, city)) {
+      setFormError('Please select a verified courier city from the list.');
       return false;
     }
     if (!address.trim() || address.trim().length < 8) {
@@ -171,7 +169,6 @@ export const CheckoutPage: React.FC = () => {
           email: email.trim(),
           province,
           city,
-          customCity: customCity.trim(),
           address: address.trim(),
           landmark: landmark.trim(),
         })
@@ -185,8 +182,9 @@ export const CheckoutPage: React.FC = () => {
     return true;
   };
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (paymentMethod === 'cod' && !codAllowed) {
       setFormError(
         `Cash on Delivery is capped at ${formatPrice(COD_MAX_LIMIT_PKR, currency)}. Please select an advance payment method.`
@@ -195,68 +193,56 @@ export const CheckoutPage: React.FC = () => {
     }
     if (
       (paymentMethod === 'jazzcash' || paymentMethod === 'easypaisa') &&
-      !/^(\+92|0)?3\d{9}$/.test(walletNumber.replace(/[\s-]/g, ''))
+      !/^03\d{9}$/.test(normalizePkPhone(walletNumber))
     ) {
       setFormError('Please enter your 11-digit mobile wallet number (03XX-XXXXXXX).');
       return;
     }
     setFormError('');
+    setIsSubmitting(true);
 
-    const orderNum = `KHS-${Math.floor(2000 + Math.random() * 7999)}`;
-    const courier =
-      deliveryMethod === 'express'
-        ? 'TCS Express'
-        : resolvedCity === 'Peshawar' || resolvedCity === 'Karachi'
-        ? 'Leopards Courier COD'
-        : 'TCS Express Pakistan';
-
-    const newOrder: OrderRecord = {
-      orderId: orderNum,
-      createdAt: new Date().toISOString(),
+    const res = await placeServerOrder({
       customerName: fullName.trim(),
       phone: phone.trim(),
       email: email.trim(),
-      city: resolvedCity,
       province,
+      city: resolvedCity,
       address: address.trim(),
       landmark: landmark.trim() || undefined,
       paymentMethod,
-      paymentProofNote: paymentProofRef.trim() || undefined,
+      walletNumber: walletNumber.trim() || undefined,
+      paymentProofRef: paymentProofRef.trim() || undefined,
       deliveryMethod,
+      promoCode: promoCode || undefined,
+      giftWrap,
+      giftMessage: giftWrap && giftMessage.trim() ? giftMessage.trim() : undefined,
       items: cart.map((item) => ({
         productId: item.product.id,
-        name: item.product.name,
-        image: item.product.image,
-        size: formatSelectedSizeLabel(item.product, item.selectedSize),
-        color: item.selectedColor,
+        selectedSize: item.selectedSize,
+        selectedColor: item.selectedColor,
         quantity: item.quantity,
-        pricePKR: item.unitPricePKR,
       })),
-      subtotalPKR: cartSubtotalPKR,
-      discountPKR,
-      shippingPKR,
-      totalPKR,
-      promoCode: promoCode || undefined,
-      giftWrap: giftWrap || undefined,
-      giftMessage: giftWrap && giftMessage.trim() ? giftMessage.trim() : undefined,
-      giftWrapFeePKR: giftWrap ? giftWrapFeePKR : undefined,
-      statusStep: 0,
-      courier,
-      trackingNumber: `TCS-PK-${Math.floor(10000000 + Math.random() * 89999999)}`,
-    };
+    });
 
-    addOrder(newOrder);
-    setPlacedOrder(newOrder);
+    setIsSubmitting(false);
+
+    if (!res.ok || !res.order) {
+      setFormError(res.error || 'Unable to place order right now. Please try again.');
+      pushToast('Order Could Not Be Placed', res.error || 'Please review your order details.', 'warning');
+      return;
+    }
+
+    setPlacedOrder(res.order);
     clearCart();
     setStep(4);
-    pushToast('Order Confirmed!', `Order ${newOrder.orderId} booked via ${courier}`, 'success');
+    pushToast('Order Recorded!', `Order ${res.order.orderId} saved (${res.order.courier})`, 'success');
   };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Pakistani Express Checkout | Khaas.pk"
-        description="Complete your Khaas.pk order with Cash on Delivery (COD), JazzCash, Easypaisa, Raast IBFT, or Visa/Mastercard."
+        description="Complete your Khaas.pk order with Cash on Delivery (COD) or manual JazzCash, Easypaisa, and Raast IBFT transfer across 53 verified Pakistani cities."
         canonicalPath="/checkout"
         noindex
       />
@@ -306,15 +292,29 @@ export const CheckoutPage: React.FC = () => {
 
           <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-4 text-left space-y-2 text-sm">
             <div className="flex justify-between gap-2">
+              <span className="text-[#5C645E]">Order Status</span>
+              <span className="font-bold text-[#0B5D3B]">
+                {placedOrder.paymentMethod === 'cod'
+                  ? 'Pending COD Call/WhatsApp Confirmation'
+                  : 'Pending Payment Proof Verification'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
               <span className="text-[#5C645E]">Courier Partner</span>
               <span className="font-bold text-[#141A16]">{placedOrder.courier}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-[#5C645E]">Tracking Reference</span>
+              <span className="text-[#5C645E]">Courier Tracking ID (AWB)</span>
               <span className="font-mono font-bold text-[#0B5D3B]">
-                {placedOrder.trackingNumber}
+                {placedOrder.trackingNumber || 'Assigned on dispatch booking'}
               </span>
             </div>
+            {placedOrder.estimatedDeliveryText && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#5C645E]">Estimated Delivery</span>
+                <span className="font-semibold text-[#141A16]">{placedOrder.estimatedDeliveryText}</span>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
               <span className="text-[#5C645E]">Delivery To</span>
               <span className="font-semibold text-[#141A16] text-right">
@@ -468,23 +468,9 @@ export const CheckoutPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {city === 'Other City / Town' && (
-                    <div>
-                      <label className="block text-xs font-bold text-[#5C645E] mb-1">
-                        Enter Your City / Town / Tehsil *
-                      </label>
-                      <input
-                        type="text"
-                        value={customCity}
-                        onChange={(e) => setCustomCity(e.target.value)}
-                        placeholder="e.g. Attock, Kharian, Swabi, Taxila..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
-                      />
-                      <p className="text-[11px] text-[#4A524C] mt-1">
-                        Standard {formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} nationwide rate; courier serviceability is confirmed during your COD verification call.
-                      </p>
-                    </div>
-                  )}
+                  <p className="text-[11px] text-[#5C645E]">
+                    Standard flat Rs. 250 shipping (free on orders of Rs. 4,999+) applies to all 53 verified TCS &amp; Leopards cities below.
+                  </p>
 
                   <div>
                     <label className="block text-xs font-bold text-[#5C645E] mb-1">
@@ -588,14 +574,14 @@ export const CheckoutPage: React.FC = () => {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-sm text-[#141A16]">
-                          {isMetroCity ? 'Metro Express (1–2 Days)' : 'Air Express Priority'}
+                          {isMetroCity ? 'Priority Courier Dispatch' : 'Air Express Priority'}
                         </span>
                         <span className="text-sm font-extrabold text-[#141A16]">
                           {formatPrice(expressFee, currency)}
                         </span>
                       </div>
                       <p className="text-xs text-[#4A524C] mt-1">
-                        Est. arrival: <strong>{expressDateRange}</strong> via priority dispatch to {resolvedCity}.
+                        Est. arrival: <strong>{expressDateRange}</strong> ({dispatchMin}–{dispatchMax} working days dispatch + 1–2 working days priority transit to {resolvedCity}).
                       </p>
                     </button>
                   </div>
@@ -764,10 +750,11 @@ export const CheckoutPage: React.FC = () => {
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] text-white font-bold text-sm shadow-lg shadow-[#0B5D3B]/20 cursor-pointer"
+                      disabled={isSubmitting}
+                      className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] disabled:opacity-60 text-white font-bold text-sm shadow-lg shadow-[#0B5D3B]/20 cursor-pointer"
                     >
                       <ShieldCheck className="w-4 h-4" />
-                      Confirm Order • {formatPrice(totalPKR, 'PKR')}
+                      {isSubmitting ? 'Saving Order...' : `Confirm Order • ${formatPrice(totalPKR, 'PKR')}`}
                     </button>
                   </div>
                 </form>
@@ -876,13 +863,17 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div className="rounded-xl bg-[#FAF8F3] border border-[#EAE2D1] p-2.5 text-[11px] text-[#4A524C] space-y-0.5">
                 <p className="font-bold text-[#0B5D3B]">
-                  Est. Delivery: {deliveryMethod === 'express' ? expressDateRange : standardDateRange}
+                  {resolvedCity
+                    ? `Est. Delivery (${resolvedCity}): ${deliveryMethod === 'express' ? expressDateRange : standardDateRange}`
+                    : `Est. Delivery (Nationwide): ${deliveryMethod === 'express' ? expressDateRange : standardDateRange}`}
                 </p>
                 <p>
                   {hasCustomStitchedItem
                     ? `Includes 5–7 working days custom stitching + ${cityEst.minDays}–${cityEst.maxDays} working days transit`
                     : `Dispatch 1–2 working days + ${cityEst.minDays}–${cityEst.maxDays} working days transit`}
-                  {resolvedCity ? ` (${resolvedCity})` : ' (nationwide Mon–Fri working days)'}.
+                  {resolvedCity
+                    ? ` (${resolvedCity} • Mon–Fri excl. public holidays).`
+                    : ' (nationwide estimate; select city for exact transit, Mon–Fri excl. public holidays).'}
                 </p>
               </div>
               <div className="flex justify-between text-base font-extrabold text-[#141A16] pt-3 border-t border-[#F2EDE2]">

@@ -19,15 +19,15 @@ const FAQS = [
   },
   {
     q: 'Are there Cash on Delivery (COD) limits and a confirmation process?',
-    a: `Cash on Delivery is available nationwide up to Rs. ${COD_MAX_LIMIT_PKR.toLocaleString('en-PK')} with zero extra COD surcharge. Orders above Rs. ${COD_MAX_LIMIT_PKR.toLocaleString('en-PK')} require advance payment (JazzCash, Easypaisa, Raast IBFT, or Card). Every COD order is verified via a quick confirmation call or WhatsApp message within 2 business hours before dispatch.`,
+    a: `Cash on Delivery is available across our 53 supported cities up to Rs. ${COD_MAX_LIMIT_PKR.toLocaleString('en-PK')} with zero extra COD surcharge. Orders above Rs. ${COD_MAX_LIMIT_PKR.toLocaleString('en-PK')} require manual advance payment via JazzCash, Easypaisa, or Raast IBFT (verified by staff before dispatch). Every COD order is confirmed via call or WhatsApp within 2 business hours before dispatch.`,
   },
   {
     q: 'How do damaged/wrong-item refunds and 7-day size exchanges work?',
-    a: 'If an item arrives damaged or incorrect, message us within 48 hours for free reverse pickup and a full refund (within 5–7 working days via IBFT/JazzCash/Easypaisa/Card) or free replacement. For 7-day voluntary size exchanges (unworn, tags intact), a Rs. 250 courier pickup fee applies. Attar & unsealed gourmet items are excluded for hygiene unless damaged in transit.',
+    a: 'If an item arrives damaged or incorrect, message us within 48 hours for free reverse pickup and a full refund (within 5–7 working days via IBFT, JazzCash, or Easypaisa) or free replacement. For 7-day voluntary size exchanges (unworn, tags intact), a Rs. 250 courier pickup fee applies. Attar & unsealed gourmet items are excluded for hygiene unless damaged in transit.',
   },
   {
-    q: 'Do you offer international shipping and what currency is charged?',
-    a: `Currently checkout serves all cities across Pakistan in PKR. Overseas inquiries (UK, UAE, US) are handled individually via WhatsApp concierge quotes; destination duties/VAT are paid by the recipient. When USD display is toggled, prices convert at the reference rate of 1 USD = Rs. ${USD_RATE}.`,
+    q: 'Do you ship internationally and what currency is displayed?',
+    a: `Checkout currently serves 53 verified cities across Pakistan and is always billed in PKR. International shipping is not integrated at checkout; currency can be toggled to USD for reference only at 1 USD = Rs. ${USD_RATE}.`,
   },
 ];
 
@@ -43,7 +43,7 @@ export const ShippingReturnsPage: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
       <SeoHead
         title="Shipping, Cash on Delivery & 7-Day Returns Policy | Khaas.pk"
-        description="Standard shipping Rs. 250 (free on orders of Rs. 4,999 or more post-discount) via TCS & Leopards COD across Pakistan. Read our 7-day exchange, COD confirmation, and international inquiry terms."
+        description="Standard shipping Rs. 250 (free on orders of Rs. 4,999 or more post-discount) via TCS & Leopards COD across 53 Pakistani cities. Read our 7-day exchange and COD confirmation rules."
         canonicalPath="/shipping-returns"
         jsonLd={[
           buildBreadcrumbJsonLd(breadcrumbs),
@@ -69,13 +69,13 @@ export const ShippingReturnsPage: React.FC = () => {
 
       <div className="max-w-2xl mb-8">
         <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
-          Nationwide &amp; International Logistics
+          Pakistan Courier Coverage
         </p>
         <h1 className="font-serif-editorial text-3xl sm:text-4xl lg:text-5xl font-bold text-[#141A16] mt-1">
           Shipping, COD &amp; 7-Day Easy Exchange
         </h1>
         <p className="text-sm sm:text-base text-[#5C645E] mt-2">
-          Transparent delivery fees, COD confirmation rules, return pickup policy, and international DHL terms.
+          Transparent delivery fees across 53 verified Pakistani cities, COD confirmation rules, and return pickup policy.
         </p>
       </div>
 
@@ -99,8 +99,8 @@ export const ShippingReturnsPage: React.FC = () => {
           },
           {
             icon: <Globe className="w-5 h-5" />,
-            title: 'Overseas Inquiries',
-            desc: 'Custom international courier quotes arranged via WhatsApp concierge.',
+            title: '53 Verified Cities',
+            desc: 'Checkout serves 53 verified TCS Express & Leopards COD cities in Pakistan.',
           },
         ].map((card) => (
           <div
@@ -122,7 +122,7 @@ export const ShippingReturnsPage: React.FC = () => {
           Estimated Delivery Dates by City (Order Today)
         </h2>
         <p className="text-xs text-[#5C645E] mb-4">
-          Other Pakistani towns &amp; tehsils not listed below ship in 3–5 working days via TCS / Leopards Nationwide COD.
+          Estimates include 1–2 working days dispatch prep (5–7 working days for custom-stitched lawn) plus courier transit across Mon–Fri working days, excluding Saturdays, Sundays, and gazetted Pakistan public holidays. Other verified cities ship in 3–5 working days transit.
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
           {Object.entries(CITY_DELIVERY_ESTIMATES).map(([city, info]) => (

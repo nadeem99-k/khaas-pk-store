@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ShoppingBag,
   Trash2,
@@ -51,6 +51,10 @@ export const CartPage: React.FC = () => {
   const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
   const afterDiscount = Math.max(0, cartSubtotalPKR - discountPKR);
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - afterDiscount);
+
+  useEffect(() => {
+    setPromoError('');
+  }, [totalQty, cartSubtotalPKR, discountPKR, promoCode]);
   const progressPct = Math.min(
     100,
     Math.round((afterDiscount / FREE_DELIVERY_THRESHOLD_PKR) * 100)
@@ -92,7 +96,9 @@ export const CartPage: React.FC = () => {
           Your Shopping Bag
         </h1>
         <p className="text-sm text-[#5C645E] mt-1">
-          {`${totalQty} ${totalQty === 1 ? 'item' : 'items'} • Standard shipping ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} (free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount)`}
+          {remainingForFree === 0
+            ? `${totalQty} ${totalQty === 1 ? 'item' : 'items'} • Free standard shipping unlocked (orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount)`
+            : `${totalQty} ${totalQty === 1 ? 'item' : 'items'} • Standard shipping ${formatPrice(STANDARD_SHIPPING_FEE_PKR, currency)} (free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount)`}
         </p>
       </div>
 

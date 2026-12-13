@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   CartItem,
   CategoryId,
@@ -9,7 +9,20 @@ import {
   ToastMessage,
 } from '../types';
 import { BUNDLE_OFFERS, PRODUCTS, PROMO_CODES } from '../data/storeData';
-import { formatPrice, getSizeStock, getVariantPricePKR } from '../utils/currency';
+import { normalizePkPhone } from '../../shared/catalogData';
+import {
+  formatPrice,
+  formatSelectedSizeLabel,
+  getSizeStock,
+  getVariantPricePKR,
+} from '../utils/currency';
+import {
+  CreateOrderPayload,
+  createOrderApi,
+  fetchApprovedReviewsApi,
+  fetchLiveCatalogApi,
+  submitReviewApi,
+} from '../utils/api';
 
 export interface PromoResult {
   ok: boolean;
@@ -19,10 +32,10 @@ export interface PromoResult {
 
 interface StoreContextValue {
   products: Product[];
+  refreshCatalog: () => Promise<void>;
   cart: CartItem[];
   wishlist: string[];
   recentlyViewed: string[];
-  orders: OrderRecord[];
   currency: CurrencyCode;
   setCurrency: (c: CurrencyCode) => void;
   selectedCategory: CategoryId;
@@ -33,8 +46,6 @@ interface StoreContextValue {
   setSearchQuery: (q: string) => void;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
-  trackedOrderId: string;
-  setTrackedOrderId: (id: string) => void;
   quickViewProduct: Product | null;
   setQuickViewProduct: (p: Product | null) => void;
   recordProductView: (productId: string) => void;
@@ -61,20 +72,18 @@ interface StoreContextValue {
   removeFromCart: (productId: string, size: string, color: string) => void;
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
-  addOrder: (order: OrderRecord) => void;
-  updateOrderStatus: (orderId: string, statusStep: number, trackingNumber?: string) => void;
-  deleteOrder: (orderId: string) => void;
-  verifyOrderForReview: (productId: string, orderId: string, phone: string) => boolean;
-  addProductReview: (
-    productId: string,
-    review: Omit<ProductReview, 'id' | 'date'>
-  ) => void;
-  addProduct: (
-    product: Omit<Product, 'id' | 'rating' | 'reviewCount' | 'soldCount' | 'reviews'>
-  ) => void;
-  updateProduct: (productId: string, patch: Partial<Product>) => void;
-  deleteProduct: (productId: string) => void;
-  resetCatalog: () => void;
+  placeServerOrder: (
+    payload: CreateOrderPayload
+  ) => Promise<{ ok: boolean; order?: OrderRecord; error?: string }>;
+  submitProductReview: (payload: {
+    productId: string;
+    orderId: string;
+    mobile: string;
+    author: string;
+    city: string;
+    rating: number;
+    comment: string;
+  }) => Promise<{ ok: boolean; message?: string; error?: string }>;
   cartCount: number;
   cartSubtotalPKR: number;
   bundleDiscountPKR: number;
@@ -93,17 +102,12 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 const STORAGE_KEYS = {
-  CATALOG: 'khaas_pk_catalog_v3',
-  CART: 'khaas_pk_cart_v3',
-  WISHLIST: 'khaas_pk_wishlist_v3',
-  ORDERS: 'khaas_pk_orders_v3',
-  CURRENCY: 'khaas_pk_currency_v3',
-  REVIEWS: 'khaas_pk_reviews_v3',
-  PROMO: 'khaas_pk_promo_v3',
-  USED_PROMOS: 'khaas_pk_used_promos_v3',
-  RECENT: 'khaas_pk_recent_v3',
-  GIFT: 'khaas_pk_gift_v3',
-  STOCK: 'khaas_pk_stock_v3',
+  CART: 'khaas_pk_cart_v4',
+  WISHLIST: 'khaas_pk_wishlist_v4',
+  CURRENCY: 'khaas_pk_currency_v4',
+  PROMO: 'khaas_pk_promo_v4',
+  RECENT: 'khaas_pk_recent_v4',
+  GIFT: 'khaas_pk_gift_v4',
 };
 
 function readJsonStorage<T>(key: string, fallback: T): T {
@@ -115,18 +119,12 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   }
 }
 
-export function normalizePkPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('92') && digits.length === 12) return `0${digits.slice(2)}`;
-  if (digits.startsWith('3') && digits.length === 10) return `0${digits}`;
-  return digits;
-}
+export { normalizePkPhone };
 
 export function evaluatePromoForCart(
   rawCode: string,
   cart: CartItem[],
   bundleDiscountPKR: number,
-  usedPromos: string[],
   currency: CurrencyCode
 ): PromoResult {
   const code = rawCode.trim().toUpperCase();
@@ -152,14 +150,6 @@ export function evaluatePromoForCart(
     return {
       ok: false,
       message: 'Promo codes cannot be stacked with automatic Bundle Set discounts.',
-      discountPKR: 0,
-    };
-  }
-
-  if (rule.singleUsePerCustomer && usedPromos.includes(code)) {
-    return {
-      ok: false,
-      message: `Code ${code} is single-use and has already been redeemed.`,
       discountPKR: 0,
     };
   }
@@ -217,56 +207,85 @@ export function evaluatePromoForCart(
 }
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [baseCatalog, setBaseCatalog] = useState<Product[]>(() =>
-    readJsonStorage<Product[]>(STORAGE_KEYS.CATALOG, PRODUCTS)
-  );
+  const [liveStockMap, setLiveStockMap] = useState<
+    Record<string, { stock: number; soldCount: number; sizeStock?: Record<string, number>; rating?: number; reviewCount?: number }>
+  >({});
+  const [reviewsByProduct, setReviewsByProduct] = useState<Record<string, ProductReview[]>>({});
 
-  const [customReviews, setCustomReviews] = useState<Record<string, ProductReview[]>>(() =>
-    readJsonStorage(STORAGE_KEYS.REVIEWS, {})
-  );
+  const refreshCatalog = useCallback(async () => {
+    const [catRes, revRes] = await Promise.all([
+      fetchLiveCatalogApi(),
+      fetchApprovedReviewsApi(),
+    ]);
 
-  const [stockOverrides, setStockOverrides] = useState<
-    Record<string, { stock: number; soldCount: number; sizeStock?: Record<string, number> }>
-  >(() => readJsonStorage(STORAGE_KEYS.STOCK, {}));
+    if (catRes.ok && Array.isArray(catRes.products)) {
+      const stockMap: Record<
+        string,
+        { stock: number; soldCount: number; sizeStock?: Record<string, number>; rating?: number; reviewCount?: number }
+      > = {};
+      for (const p of catRes.products) {
+        stockMap[p.id] = {
+          stock: p.stock,
+          soldCount: p.soldCount,
+          sizeStock: p.sizeStock,
+          rating: p.rating,
+          reviewCount: p.reviewCount,
+        };
+      }
+      setLiveStockMap(stockMap);
+    }
 
-  const products: Product[] = baseCatalog.map((p) => {
-    const extra = customReviews[p.id] || [];
-    const stockState = stockOverrides[p.id];
-    const merged = extra.length > 0 ? [...extra, ...p.reviews] : p.reviews;
+    if (revRes.ok && Array.isArray(revRes.reviews)) {
+      const grouped: Record<string, ProductReview[]> = {};
+      for (const r of revRes.reviews) {
+        const pid = r.productId || '';
+        if (!pid) continue;
+        if (!grouped[pid]) grouped[pid] = [];
+        grouped[pid].push(r);
+      }
+      setReviewsByProduct(grouped);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCatalog();
+  }, [refreshCatalog]);
+
+  const products: Product[] = PRODUCTS.map((p) => {
+    const live = liveStockMap[p.id];
+    const approved = reviewsByProduct[p.id] || [];
     const avg =
-      merged.length > 0
-        ? Number((merged.reduce((acc, r) => acc + r.rating, 0) / merged.length).toFixed(1))
-        : 0;
+      approved.length > 0
+        ? Number((approved.reduce((acc, r) => acc + r.rating, 0) / approved.length).toFixed(1))
+        : live?.rating ?? 0;
 
     return {
       ...p,
-      reviews: merged,
-      reviewCount: merged.length,
+      reviews: approved,
+      reviewCount: approved.length > 0 ? approved.length : live?.reviewCount ?? 0,
       rating: avg,
-      stock: stockState ? stockState.stock : p.stock,
-      soldCount: stockState ? stockState.soldCount : p.soldCount,
-      sizeStock: stockState?.sizeStock || p.sizeStock,
+      stock: live ? live.stock : p.stock,
+      soldCount: live ? live.soldCount : p.soldCount,
+      sizeStock: live?.sizeStock || p.sizeStock,
     };
   });
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     const saved = readJsonStorage<CartItem[]>(STORAGE_KEYS.CART, []);
-    return saved.map((item) => ({
-      ...item,
-      unitPricePKR: item.unitPricePKR || getVariantPricePKR(item.product, item.selectedSize),
-    }));
+    return saved.map((item) => {
+      const canonical = PRODUCTS.find((p) => p.id === item.product.id) || item.product;
+      return {
+        ...item,
+        product: canonical,
+        unitPricePKR: getVariantPricePKR(canonical, item.selectedSize),
+      };
+    });
   });
   const [wishlist, setWishlist] = useState<string[]>(() =>
     readJsonStorage(STORAGE_KEYS.WISHLIST, [])
   );
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>(() =>
     readJsonStorage(STORAGE_KEYS.RECENT, [])
-  );
-  const [orders, setOrders] = useState<OrderRecord[]>(() =>
-    readJsonStorage(STORAGE_KEYS.ORDERS, [])
-  );
-  const [usedPromos, setUsedPromos] = useState<string[]>(() =>
-    readJsonStorage(STORAGE_KEYS.USED_PROMOS, [])
   );
   const [currency, setCurrency] = useState<CurrencyCode>(() => {
     try {
@@ -297,7 +316,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [originCity, setOriginCity] = useState<string>('All Cities');
   const [searchQuery, setSearchQuery] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [trackedOrderId, setTrackedOrderId] = useState<string>('');
   const [quickViewProduct, setQuickViewProductState] = useState<Product | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -309,14 +327,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setQuickViewProductState(p);
     if (p) recordProductView(p.id);
   };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.CATALOG, JSON.stringify(baseCatalog));
-    } catch {
-      // ignore
-    }
-  }, [baseCatalog]);
 
   useEffect(() => {
     try {
@@ -344,35 +354,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
-    } catch {
-      // ignore
-    }
-  }, [orders]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.USED_PROMOS, JSON.stringify(usedPromos));
-    } catch {
-      // ignore
-    }
-  }, [usedPromos]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(STORAGE_KEYS.CURRENCY, currency);
     } catch {
       // ignore
     }
   }, [currency]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.REVIEWS, JSON.stringify(customReviews));
-    } catch {
-      // ignore
-    }
-  }, [customReviews]);
 
   useEffect(() => {
     try {
@@ -389,14 +375,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // ignore
     }
   }, [giftWrap, giftMessage]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.STOCK, JSON.stringify(stockOverrides));
-    } catch {
-      // ignore
-    }
-  }, [stockOverrides]);
 
   const anyOverlayOpen = isCartOpen || quickViewProduct !== null;
 
@@ -433,9 +411,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   ) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => {
-      const filtered = dedupeKey
-        ? prev.filter((t) => t.dedupeKey !== dedupeKey)
-        : prev;
+      const filtered = dedupeKey ? prev.filter((t) => t.dedupeKey !== dedupeKey) : prev;
       return [...filtered.slice(-2), { id, title, subtitle, type, dedupeKey }];
     });
     setTimeout(() => dismissToast(id), 3400);
@@ -462,6 +438,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const chosenColor = color || product.colors[0]?.label || 'Standard';
     const unitPricePKR = getVariantPricePKR(product, chosenSize);
+    const sizeLabel = formatSelectedSizeLabel(product, chosenSize);
 
     setCart((prev) => {
       const idx = prev.findIndex(
@@ -494,7 +471,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (options?.openDrawer !== false) {
       setIsCartOpen(true);
     }
-    pushToast('Added to Bag', `${product.name} (${chosenSize} • ${chosenColor})`, 'success');
+    pushToast('Added to Bag', `${product.name} (${sizeLabel} • ${chosenColor})`, 'success');
     return true;
   };
 
@@ -545,7 +522,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       return next;
     });
-    pushToast('Bundle Added to Bag!', `${bundleTitle} (${resolved.length} items)`, 'success');
+
+    const summary = resolved
+      .map((x) => formatSelectedSizeLabel(x.prod, x.size))
+      .join(' • ');
+    pushToast('Bundle Added to Bag!', `${bundleTitle} (${summary})`, 'success');
     setIsCartOpen(true);
   };
 
@@ -616,7 +597,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     0
   );
 
-  // Automatic bundle savings for complete bundle sets in cart
   let bundleDiscountPKR = 0;
   for (const bundle of BUNDLE_OFFERS) {
     const qtyByProduct = bundle.productIds.map((pid) =>
@@ -636,14 +616,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }
 
   const promoEval = promoCode
-    ? evaluatePromoForCart(promoCode, cart, bundleDiscountPKR, usedPromos, currency)
+    ? evaluatePromoForCart(promoCode, cart, bundleDiscountPKR, currency)
     : { ok: false, message: '', discountPKR: 0 };
 
   const promoDiscountPKR = promoEval.ok ? promoEval.discountPKR : 0;
   const promoNote = promoCode ? promoEval.message : '';
   const discountPKR = bundleDiscountPKR + promoDiscountPKR;
 
-  // Automatically clear invalidated promo codes when cart drops below threshold or becomes ineligible
   useEffect(() => {
     if (promoCode && !promoEval.ok) {
       setPromoCode('');
@@ -652,7 +631,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [promoCode, promoEval.ok, promoEval.message]);
 
   const applyPromoCode = (rawCode: string): PromoResult => {
-    const result = evaluatePromoForCart(rawCode, cart, bundleDiscountPKR, usedPromos, currency);
+    const result = evaluatePromoForCart(rawCode, cart, bundleDiscountPKR, currency);
     if (!result.ok) {
       pushToast('Promo Not Applied', result.message, 'warning', 'promo');
       return result;
@@ -668,148 +647,46 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     pushToast('Promo Code Removed', undefined, 'info', 'promo');
   };
 
-  const addOrder = (order: OrderRecord) => {
-    setOrders((prev) => [order, ...prev]);
-    setTrackedOrderId(order.orderId);
-    if (order.promoCode && PROMO_CODES[order.promoCode]?.singleUsePerCustomer) {
-      setUsedPromos((prev) =>
-        prev.includes(order.promoCode as string) ? prev : [...prev, order.promoCode as string]
-      );
+  const placeServerOrder = async (payload: CreateOrderPayload) => {
+    const res = await createOrderApi(payload);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
     }
-    setStockOverrides((prev) => {
-      const next = { ...prev };
-      for (const item of order.items) {
-        const base = products.find((p) => p.id === item.productId);
-        if (!base) continue;
-        const curr = next[item.productId] || {
-          stock: base.stock,
-          soldCount: base.soldCount,
-          sizeStock: base.sizeStock ? { ...base.sizeStock } : undefined,
-        };
-        const updatedSizeStock = curr.sizeStock ? { ...curr.sizeStock } : undefined;
-        if (updatedSizeStock && typeof updatedSizeStock[item.size] === 'number') {
-          updatedSizeStock[item.size] = Math.max(0, updatedSizeStock[item.size] - item.quantity);
-        }
-        next[item.productId] = {
-          stock: Math.max(0, curr.stock - item.quantity),
-          soldCount: curr.soldCount + item.quantity,
-          sizeStock: updatedSizeStock,
-        };
-      }
-      return next;
-    });
-  };
-
-  const updateOrderStatus = (
-    orderId: string,
-    statusStep: number,
-    trackingNumber?: string
-  ) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.orderId !== orderId) return o;
-        return {
-          ...o,
-          statusStep: Math.max(0, Math.min(4, statusStep)),
-          ...(trackingNumber ? { trackingNumber } : {}),
-        };
-      })
-    );
-    pushToast('Order Updated', `Order ${orderId} status updated.`, 'info');
-  };
-
-  const deleteOrder = (orderId: string) => {
-    setOrders((prev) => prev.filter((o) => o.orderId !== orderId));
-    if (trackedOrderId === orderId) setTrackedOrderId('');
-    pushToast('Order Removed', `Order ${orderId} removed.`, 'info');
-  };
-
-  const verifyOrderForReview = (productId: string, orderId: string, phone: string): boolean => {
-    const cleanId = orderId.trim().toUpperCase();
-    const cleanPhone = normalizePkPhone(phone);
-    if (!cleanId || !cleanPhone) return false;
-    return orders.some(
-      (o) =>
-        o.orderId.toUpperCase() === cleanId &&
-        normalizePkPhone(o.phone) === cleanPhone &&
-        o.items.some((item) => item.productId === productId)
-    );
-  };
-
-  const addProductReview = (
-    productId: string,
-    review: Omit<ProductReview, 'id' | 'date'>
-  ) => {
-    const newReview: ProductReview = {
-      ...review,
-      id: `rev-${Date.now()}`,
-      date: new Date().toLocaleDateString('en-PK', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }),
-    };
-    setCustomReviews((prev) => ({
-      ...prev,
-      [productId]: [newReview, ...(prev[productId] || [])],
-    }));
-    pushToast('Shukriya! Review Published', 'Your review is now live on this product.', 'success');
-  };
-
-  const addProduct = (
-    input: Omit<Product, 'id' | 'rating' | 'reviewCount' | 'soldCount' | 'reviews'>
-  ) => {
-    const id = `prod-${Date.now()}`;
-    const newProduct: Product = {
-      ...input,
-      id,
-      rating: 0,
-      reviewCount: 0,
-      soldCount: 0,
-      reviews: [],
-    };
-    setBaseCatalog((prev) => [newProduct, ...prev]);
-    pushToast('Product Added', newProduct.name, 'success');
-  };
-
-  const updateProduct = (productId: string, patch: Partial<Product>) => {
-    setBaseCatalog((prev) =>
-      prev.map((p) => (p.id === productId ? { ...p, ...patch } : p))
-    );
-    if (typeof patch.stock === 'number') {
-      setStockOverrides((prev) => ({
+    if (res.updatedStocks) {
+      setLiveStockMap((prev) => ({
         ...prev,
-        [productId]: {
-          stock: patch.stock as number,
-          soldCount: prev[productId]?.soldCount ?? 0,
-          sizeStock: prev[productId]?.sizeStock,
-        },
+        ...res.updatedStocks,
       }));
     }
-    pushToast('Catalog Updated', 'Product details saved.', 'success');
+    void refreshCatalog();
+    return { ok: true, order: res.order };
   };
 
-  const deleteProduct = (productId: string) => {
-    setBaseCatalog((prev) => prev.filter((p) => p.id !== productId));
-    setWishlist((prev) => prev.filter((id) => id !== productId));
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
-    pushToast('Product Deleted', 'Removed from active catalog.', 'info');
-  };
-
-  const resetCatalog = () => {
-    setBaseCatalog(PRODUCTS);
-    setStockOverrides({});
-    pushToast('Catalog Restored', 'Default catalog items restored.', 'info');
+  const submitProductReview = async (payload: {
+    productId: string;
+    orderId: string;
+    mobile: string;
+    author: string;
+    city: string;
+    rating: number;
+    comment: string;
+  }) => {
+    const res = await submitReviewApi(payload);
+    if (!res.ok) {
+      return { ok: false, error: res.error };
+    }
+    pushToast('Submitted for Moderation', res.message, 'success');
+    return { ok: true, message: res.message };
   };
 
   return (
     <StoreContext.Provider
       value={{
         products,
+        refreshCatalog,
         cart,
         wishlist,
         recentlyViewed,
-        orders,
         currency,
         setCurrency,
         selectedCategory,
@@ -820,8 +697,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setSearchQuery,
         isCartOpen,
         setIsCartOpen,
-        trackedOrderId,
-        setTrackedOrderId,
         quickViewProduct,
         setQuickViewProduct,
         recordProductView,
@@ -839,15 +714,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         removeFromCart,
         clearCart,
         toggleWishlist,
-        addOrder,
-        updateOrderStatus,
-        deleteOrder,
-        verifyOrderForReview,
-        addProductReview,
-        addProduct,
-        updateProduct,
-        deleteProduct,
-        resetCatalog,
+        placeServerOrder,
+        submitProductReview,
         cartCount,
         cartSubtotalPKR,
         bundleDiscountPKR,
@@ -865,8 +733,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
 export function useStore() {
   const ctx = useContext(StoreContext);
-  if (!ctx) {
-    throw new Error('useStore must be used inside StoreProvider');
-  }
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
   return ctx;
 }

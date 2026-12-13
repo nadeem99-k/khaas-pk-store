@@ -10,12 +10,15 @@ export type CurrencyCode = 'PKR' | 'USD';
 
 export interface ProductReview {
   id: string;
+  productId?: string;
+  orderId?: string;
   author: string;
   city: string;
   rating: number;
   date: string;
   comment: string;
   verified: boolean;
+  status?: 'pending' | 'approved' | 'rejected';
 }
 
 export interface ProductVariant {
@@ -64,7 +67,24 @@ export interface CartItem {
   unitPricePKR: number;
 }
 
-export type PaymentMethod = 'cod' | 'jazzcash' | 'easypaisa' | 'bank' | 'card';
+export type PaymentMethod = 'cod' | 'jazzcash' | 'easypaisa' | 'bank';
+
+export type OrderStatusCode =
+  | 'pending_confirmation'
+  | 'confirmed'
+  | 'packed'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled'
+  | 'returned';
+
+export interface OrderTimelineEntry {
+  status: string;
+  label: string;
+  at: string;
+  note?: string;
+}
 
 export type DeliveryMethod = 'standard' | 'express';
 
@@ -79,6 +99,8 @@ export interface OrderRecord {
   address: string;
   landmark?: string;
   paymentMethod: PaymentMethod;
+  paymentStatus?: string;
+  walletNumber?: string;
   paymentProofNote?: string;
   deliveryMethod: DeliveryMethod;
   items: {
@@ -86,11 +108,14 @@ export interface OrderRecord {
     name: string;
     image: string;
     size: string;
+    sizeKey?: string;
     color: string;
     quantity: number;
     pricePKR: number;
   }[];
   subtotalPKR: number;
+  bundleDiscountPKR?: number;
+  promoDiscountPKR?: number;
   discountPKR: number;
   shippingPKR: number;
   totalPKR: number;
@@ -98,9 +123,12 @@ export interface OrderRecord {
   giftWrap?: boolean;
   giftMessage?: string;
   giftWrapFeePKR?: number;
-  statusStep: number; // 0: Confirmed, 1: Packed, 2: Dispatched, 3: Out for Delivery, 4: Delivered
+  status?: OrderStatusCode;
+  statusStep: number; // 0: Pending/Confirmed, 1: Confirmed, 2: Packed, 3: Shipped, 4: Out for Delivery, 5: Delivered
   courier: string;
   trackingNumber: string;
+  estimatedDeliveryText?: string;
+  timeline?: OrderTimelineEntry[];
 }
 
 export interface BundleOffer {

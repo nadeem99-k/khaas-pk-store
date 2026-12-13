@@ -7,7 +7,7 @@ import { FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
 import { formatPrice } from '../utils/currency';
 
 export const WhatsAppWidget: React.FC = () => {
-  const { orders, cartSubtotalPKR, discountPKR, currency } = useStore();
+  const { cartSubtotalPKR, discountPKR, currency } = useStore();
   const { navigate } = useRouter();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
@@ -31,9 +31,7 @@ export const WhatsAppWidget: React.FC = () => {
         `Assalam-o-Alaikum! Standard shipping is ${formatPrice(250, currency)} (free on orders of ${formatPrice(FREE_DELIVERY_THRESHOLD_PKR, currency)} or more post-discount).`;
       if (trimmed.toLowerCase().includes('track')) {
         reply =
-          orders.length > 0
-            ? `You can track order ${orders[0].orderId} on the Track Order page using your Order ID + registered mobile number.`
-            : 'Once you complete checkout, enter your Order ID + mobile number on the Track Order page.';
+          'Once you complete checkout, enter your Order ID + registered mobile number on the Track Order page.';
       } else if (trimmed.toLowerCase().includes('bag') || trimmed.toLowerCase().includes('free')) {
         const net = Math.max(0, cartSubtotalPKR - discountPKR);
         const rem = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - net);
@@ -43,7 +41,7 @@ export const WhatsAppWidget: React.FC = () => {
             : `Add ${formatPrice(rem, currency)} more (post-discount) to unlock free standard shipping.`;
       } else if (trimmed.toLowerCase().includes('cod') || trimmed.toLowerCase().includes('pay')) {
         reply =
-          'Cash on Delivery (up to Rs. 35,000), JazzCash, Easypaisa, Raast Bank IBFT & Cards are supported.';
+          'Cash on Delivery (up to Rs. 35,000), manual JazzCash, Easypaisa & Raast Bank IBFT transfers (verified before dispatch) are supported.';
       }
       setMessages((prev) => [...prev, { from: 'bot', text: reply }]);
     }, 350);

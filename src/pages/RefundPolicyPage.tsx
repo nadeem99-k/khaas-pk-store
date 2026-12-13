@@ -40,7 +40,7 @@ export const RefundPolicyPage: React.FC = () => {
         <section className="space-y-2 text-sm text-[#323A34] leading-relaxed">
           <h2 className="font-bold text-base text-[#141A16]">2. Refund Method &amp; Timeline</h2>
           <p>
-            Approved refunds are processed within <strong>5–7 working days</strong> after inspection via your choice of Raast/Bank IBFT, JazzCash, Easypaisa, or original card reversal. For Cash on Delivery (COD) orders, refunds are transferred directly to your nominated IBAN, JazzCash, or Easypaisa account.
+            Approved refunds are processed within <strong>5–7 working days</strong> after inspection via your choice of Raast/Bank IBFT, JazzCash, or Easypaisa. For Cash on Delivery (COD) orders, refunds are transferred directly to your nominated IBAN, JazzCash, or Easypaisa account.
           </p>
         </section>
 
@@ -63,7 +63,7 @@ export const RefundPolicyPage: React.FC = () => {
             to="/shipping-returns"
             className="text-sm font-bold text-[#0B5D3B] hover:underline"
           >
-            Read Shipping, COD &amp; International Delivery Details →
+            Read Shipping, COD &amp; 7-Day Exchange Policy →
           </Link>
         </div>
       </article>

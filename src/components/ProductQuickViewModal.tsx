@@ -30,8 +30,7 @@ export const ProductQuickViewModal: React.FC = () => {
     addToCart,
     wishlist,
     toggleWishlist,
-    verifyOrderForReview,
-    addProductReview,
+    submitProductReview,
     products,
     pushToast,
   } = useStore();
@@ -57,10 +56,16 @@ export const ProductQuickViewModal: React.FC = () => {
   const [revOrderId, setRevOrderId] = useState('');
   const [revPhone, setRevPhone] = useState('');
   const [revErr, setRevErr] = useState('');
+  const [revSuccess, setRevSuccess] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   useEffect(() => {
     if (product) {
-      setSelectedSize(product.sizes.length === 1 ? product.sizes[0] : '');
+      const defaultSize =
+        product.sizes.length === 1 || !['fashion', 'footwear', 'shawls'].includes(product.category)
+          ? product.sizes.find((s) => getSizeStock(product, s) > 0) || product.sizes[0]
+          : '';
+      setSelectedSize(defaultSize);
       setSelectedColor(product.colors[0]?.label || 'Standard');
       setQty(1);
       setSizeErr('');
@@ -91,24 +96,33 @@ export const ProductQuickViewModal: React.FC = () => {
     )
     .slice(0, 2);
 
-  const handleSubmitReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingReview) return;
+    setRevSuccess('');
     if (!revName.trim() || !revComment.trim() || !revOrderId.trim() || !revPhone.trim()) {
       setRevErr('Enter your name, review, Order ID, and order mobile number.');
       return;
     }
-    if (!verifyOrderForReview(product.id, revOrderId, revPhone)) {
-      setRevErr('Order ID & mobile must match a placed order for this product.');
-      return;
-    }
     setRevErr('');
-    addProductReview(product.id, {
+    setSubmittingReview(true);
+    const res = await submitProductReview({
+      productId: product.id,
+      orderId: revOrderId.trim().toUpperCase(),
+      mobile: revPhone.trim(),
       author: revName.trim(),
       city: revCity,
       rating: revRating,
       comment: revComment.trim(),
-      verified: true,
     });
+    setSubmittingReview(false);
+    if (!res.ok) {
+      setRevErr(res.error || 'Order ID & mobile must match a delivered order for this product.');
+      return;
+    }
+    setRevSuccess(
+      res.message || 'Submitted for moderation — Verified Buyer reviews publish after staff approval.'
+    );
     setRevName('');
     setRevComment('');
     setRevOrderId('');
@@ -605,7 +619,7 @@ export const ProductQuickViewModal: React.FC = () => {
                       Verified Buyer Review
                     </p>
                     <p className="text-[11px] text-[#4A524C]">
-                      Reviews are checked against your Order ID &amp; mobile before publishing and may not appear immediately.
+                      Order ID &amp; mobile are verified against delivered orders in our database. Reviews enter moderation and publish after staff approval.
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -651,6 +665,7 @@ export const ProductQuickViewModal: React.FC = () => {
                       />
                     </div>
                     {revErr && <p className="text-[11px] font-semibold text-[#B42318]">{revErr}</p>}
+                    {revSuccess && <p className="text-[11px] font-semibold text-[#0B5D3B]">{revSuccess}</p>}
                     <div className="flex items-center gap-2 text-xs">
                       <span className="text-[#5C645E]">Rating:</span>
                       {[1, 2, 3, 4, 5].map((num) => (
@@ -681,10 +696,11 @@ export const ProductQuickViewModal: React.FC = () => {
                       />
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#0B5D3B] text-white text-xs font-bold hover:bg-[#08472D] cursor-pointer"
+                        disabled={submittingReview}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#0B5D3B] disabled:opacity-60 text-white text-xs font-bold hover:bg-[#08472D] cursor-pointer"
                       >
                         <Send className="w-3 h-3" />
-                        Post
+                        {submittingReview ? 'Saving...' : 'Submit'}
                       </button>
                     </div>
                   </form>
