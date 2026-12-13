@@ -306,8 +306,7 @@ export const TrackOrderPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E7E0D0] text-xs text-[#5C645E]">
               <span>
-                Recipient: <strong className="text-[#141A16]">{activeOrder.customerName}</strong> •{' '}
-                {activeOrder.city}, {activeOrder.province}
+                Destination: <strong className="text-[#141A16]">{activeOrder.city}, {activeOrder.province}</strong>
               </span>
               <button
                 type="button"

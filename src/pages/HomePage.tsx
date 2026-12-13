@@ -30,6 +30,9 @@ import { CategoryId } from '../types';
 import { formatPrice, getDiscountPercent } from '../utils/currency';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { ProductCard } from '../components/ProductCard';
+import { OptimizedImage } from '../components/OptimizedImage';
+import { subscribeNewsletterApi } from '../utils/api';
+import { HAS_MANUAL_JAZZCASH, OWNER_CONTACT } from '../config/storeConfig';
 
 const CATEGORY_ICONS: Record<CategoryId, React.ReactNode> = {
   all: <LayoutGrid className="w-5 h-5" />,
@@ -48,13 +51,9 @@ export const HomePage: React.FC = () => {
   );
   const [spotIdx, setSpotIdx] = useState(0);
   const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('khaas_pk_newsletter_v1') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [submittingNewsletter, setSubmittingNewsletter] = useState(false);
+  const [newsletterErr, setNewsletterErr] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
     if (spotlightList.length <= 1) return;
@@ -89,16 +88,20 @@ export const HomePage: React.FC = () => {
       .slice(0, 3);
   }, [products]);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-    try {
-      localStorage.setItem('khaas_pk_newsletter_v1', 'true');
-    } catch {
-      // ignore
+    if (submittingNewsletter || !email.trim()) return;
+    setNewsletterErr('');
+    setSubmittingNewsletter(true);
+    const res = await subscribeNewsletterApi(email.trim());
+    setSubmittingNewsletter(false);
+    if (!res.ok) {
+      setNewsletterErr(res.error || 'Newsletter signup is unavailable right now.');
+      pushToast('Signup Unavailable', res.error || 'Please try again later.', 'warning');
+      return;
     }
-    pushToast('Welcome to Khaas Club!', 'Use code KHAAS500 for Rs. 500 off your order.', 'success');
+    setSubscribed(true);
+    pushToast('Subscribed!', res.message || 'Your email has been saved.', 'success');
     setEmail('');
   };
 
@@ -117,7 +120,7 @@ export const HomePage: React.FC = () => {
           description:
             'Curated Pakistani fashion, artisan crafts, leather footwear, oud fragrances & gourmet specialties.',
           priceRange: 'PKR 3,450 - PKR 11,800',
-          telephone: '+92-300-5422775',
+          telephone: OWNER_CONTACT.whatsappDisplay,
         }}
       />
 
@@ -170,8 +173,10 @@ export const HomePage: React.FC = () => {
                     <Wallet className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs sm:text-sm font-bold text-[#141A16]">COD &amp; JazzCash</p>
-                    <p className="text-[11px] text-[#4A524C]">Easypaisa &amp; Raast</p>
+                    <p className="text-xs sm:text-sm font-bold text-[#141A16]">
+                      {HAS_MANUAL_JAZZCASH ? 'COD & Transfers' : 'COD Nationwide'}
+                    </p>
+                    <p className="text-[11px] text-[#4A524C]">Up to Rs. 35,000</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
@@ -198,9 +203,10 @@ export const HomePage: React.FC = () => {
             {/* Right Editorial Visual */}
             <div className="min-w-0 lg:col-span-6 relative">
               <div className="relative rounded-3xl overflow-hidden shadow-2xl border border-[#E4DCCB] bg-[#EDE7D9] aspect-[16/11] sm:aspect-[16/10]">
-                <img
+                <OptimizedImage
                   src="/images/hero-banner.jpg"
                   alt="Khaas.pk Pakistani Fashion and Artisanal Showcase"
+                  priority
                   className="w-full h-full object-cover object-center hover:scale-[1.02] transition-transform duration-700"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#141A16]/70 via-[#141A16]/10 to-transparent" />
@@ -615,33 +621,39 @@ export const HomePage: React.FC = () => {
             <div className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/15 text-white font-semibold text-sm">
               <CheckCircle2 className="w-5 h-5 text-[#F4C465] shrink-0" />
               <span>
-                Subscribed! Check your inbox to confirm and receive your single-use welcome voucher.
+                Subscribed! Your email is saved for launch updates.
               </span>
             </div>
           ) : (
-            <form
-              onSubmit={handleSubscribe}
-              className="w-full lg:w-auto flex flex-col sm:flex-row gap-2.5 sm:min-w-[320px]"
-            >
-              <div className="relative flex-1">
-                <Mail className="w-4 h-4 text-emerald-200 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email address"
-                  aria-label="Email address for Khaas Club"
-                  className="w-full sm:w-72 pl-10 pr-4 py-3 rounded-xl bg-white/15 border border-white/25 text-white placeholder:text-emerald-100/80 text-sm outline-none focus:bg-white/20"
-                />
-              </div>
-              <button
-                type="submit"
-                className="px-6 py-3 rounded-xl bg-[#C8922A] hover:bg-[#B27F1F] text-white font-bold text-sm shadow-md transition-colors cursor-pointer"
+            <div className="w-full lg:w-auto space-y-2">
+              <form
+                onSubmit={handleSubscribe}
+                className="w-full lg:w-auto flex flex-col sm:flex-row gap-2.5 sm:min-w-[320px]"
               >
-                Subscribe
-              </button>
-            </form>
+                <div className="relative flex-1">
+                  <Mail className="w-4 h-4 text-emerald-200 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email address"
+                    aria-label="Email address for Khaas Club"
+                    className="w-full sm:w-72 pl-10 pr-4 py-3 rounded-xl bg-white/15 border border-white/25 text-white placeholder:text-emerald-100/80 text-sm outline-none focus:bg-white/20"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={submittingNewsletter}
+                  className="px-6 py-3 rounded-xl bg-[#C8922A] hover:bg-[#B27F1F] disabled:opacity-60 text-white font-bold text-sm shadow-md transition-colors cursor-pointer"
+                >
+                  {submittingNewsletter ? 'Saving...' : 'Subscribe'}
+                </button>
+              </form>
+              {newsletterErr && (
+                <p className="text-xs font-semibold text-[#FDE68A]">{newsletterErr}</p>
+              )}
+            </div>
           )}
         </div>
       </section>

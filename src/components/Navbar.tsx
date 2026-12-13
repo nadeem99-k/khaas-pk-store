@@ -21,6 +21,7 @@ import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { CATEGORIES, FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
 import { formatPrice, USD_RATE } from '../utils/currency';
+import { trackEvent } from '../utils/analytics';
 
 export const Navbar: React.FC = () => {
   const {
@@ -140,7 +141,8 @@ export const Navbar: React.FC = () => {
     const q = searchQuery.trim();
     setSearchFocused(false);
     setMobileMenuOpen(false);
-    navigate(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop');
+    if (q) trackEvent('search', { search_term: q });
+    navigate(q ? `/shop?search=${encodeURIComponent(q)}` : '/shop');
   };
 
   return (
@@ -354,8 +356,10 @@ export const Navbar: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
+                          const q = searchQuery.trim();
                           setSearchFocused(false);
-                          navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
+                          if (q) trackEvent('search', { search_term: q });
+                          navigate(q ? `/shop?search=${encodeURIComponent(q)}` : '/shop');
                         }}
                         className="w-full py-2.5 text-xs font-semibold text-[#0B5D3B] hover:bg-[#FAF8F3] text-center cursor-pointer"
                       >

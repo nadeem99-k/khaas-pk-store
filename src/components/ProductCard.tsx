@@ -4,6 +4,7 @@ import { Product } from '../types';
 import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { formatPrice, getDiscountPercent } from '../utils/currency';
+import { OptimizedImage } from './OptimizedImage';
 
 interface ProductCardProps {
   product: Product;
@@ -29,10 +30,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       {/* Image Area */}
       <div className="relative aspect-square bg-[#EAE2D1] overflow-hidden">
         <Link to={`/product/${product.slug}`} className="block w-full h-full">
-          <img
+          <OptimizedImage
             src={displayImage}
             alt={`${product.name} — ${selectedColor} crafted in ${product.originCity}`}
-            loading="eager"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
         </Link>

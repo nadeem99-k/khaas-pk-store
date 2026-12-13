@@ -73,6 +73,7 @@ export type OrderStatusCode =
   | 'pending_confirmation'
   | 'confirmed'
   | 'packed'
+  | 'dispatched'
   | 'shipped'
   | 'out_for_delivery'
   | 'delivered'
@@ -91,12 +92,12 @@ export type DeliveryMethod = 'standard' | 'express';
 export interface OrderRecord {
   orderId: string;
   createdAt: string;
-  customerName: string;
-  phone: string;
-  email: string;
+  customerName?: string;
+  phone?: string;
+  email?: string;
   city: string;
   province: string;
-  address: string;
+  address?: string;
   landmark?: string;
   paymentMethod: PaymentMethod;
   paymentStatus?: string;

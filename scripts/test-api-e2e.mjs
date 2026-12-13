@@ -16,6 +16,9 @@ import { createAdminSessionHandler } from '../api/admin/session.js';
 import { createAdminLogoutHandler } from '../api/admin/logout.js';
 import { createAdminOrdersHandler } from '../api/admin/orders.js';
 import { createAdminReviewsHandler } from '../api/admin/reviews.js';
+import { createContactHandler } from '../api/contact.js';
+import { createNewsletterHandler } from '../api/newsletter.js';
+import { resetRateLimitsForTest } from '../api/_lib/rateLimit.js';
 
 /**
  * Pure in-memory transactional Postgres-compatible test harness
@@ -28,6 +31,8 @@ function createMemoryPgDb() {
     orderItems: [],
     promoRedemptions: [],
     reviews: new Map(),
+    inquiries: [],
+    subscribers: new Set(),
     nextItemId: 1,
     nextPromoId: 1,
   };
@@ -64,6 +69,8 @@ function createMemoryPgDb() {
       orderItems: s.orderItems.map((x) => ({ ...x })),
       promoRedemptions: s.promoRedemptions.map((x) => ({ ...x })),
       reviews: new Map(Array.from(s.reviews.entries()).map(([k, v]) => [k, { ...v }])),
+      inquiries: s.inquiries.map((x) => ({ ...x })),
+      subscribers: new Set(s.subscribers),
       nextItemId: s.nextItemId,
       nextPromoId: s.nextPromoId,
     };
@@ -117,6 +124,21 @@ function createMemoryPgDb() {
       }
       return { rows: [] };
     }
+    if (q.startsWith('SELECT * FROM orders WHERE idempotency_key = $1')) {
+      const found = Array.from(targetState.orders.values()).find(
+        (o) => o.idempotency_key === params[0]
+      );
+      return { rows: found ? [found] : [] };
+    }
+    if (q.startsWith('INSERT INTO inquiries')) {
+      const [id, name, phone, message] = params;
+      targetState.inquiries.push({ id, name, phone, message, status: 'new', created_at: new Date() });
+      return { rows: [] };
+    }
+    if (q.startsWith('INSERT INTO newsletter_subscribers')) {
+      targetState.subscribers.add(params[0]);
+      return { rows: [] };
+    }
     if (q.startsWith('INSERT INTO orders (')) {
       const [
         orderId,
@@ -148,6 +170,7 @@ function createMemoryPgDb() {
         courier,
         estimatedDeliveryText,
         isTest,
+        idempotencyKey,
         timelineJson,
       ] = params;
       const now = new Date();
@@ -184,6 +207,7 @@ function createMemoryPgDb() {
         tracking_number: '',
         estimated_delivery_text: estimatedDeliveryText,
         is_test: isTest,
+        idempotency_key: idempotencyKey,
         timeline: JSON.parse(timelineJson),
       };
       targetState.orders.set(orderId, row);
@@ -425,8 +449,11 @@ const adminSessionHandler = createAdminSessionHandler();
 const adminLogoutHandler = createAdminLogoutHandler();
 const adminOrdersHandler = createAdminOrdersHandler(getDb);
 const adminReviewsHandler = createAdminReviewsHandler(getDb);
+const contactHandler = createContactHandler(getDb);
+const newsletterHandler = createNewsletterHandler(getDb);
 
 async function run() {
+  resetRateLimitsForTest();
   // 1. Verify holiday exclusion: Fri Dec 25, 2026 is skipped (Thu Dec 24 + 1 working day => Mon Dec 28)
   const dec24PktMs = Date.parse('2026-12-24T12:00:00+05:00');
   const nextWorkingDay = addWorkingDaysPkt(1, dec24PktMs);
@@ -474,32 +501,53 @@ async function run() {
   assert.equal(badCityRes.status, 400);
   console.log('✓ Unverified city "Other City / Town" rejected server-side with 400');
 
-  // 5. Full E2E test COD order (Stitched M Zardozi Lawn + Charsadda Chappal? Wait test promo KHAAS500 on Stitched M Lawn = Rs. 10,450)
-  // Client attempts tampered unitPricePKR = 100 — server MUST ignore and charge Rs. 10,450 - Rs. 500 (KHAAS500) = Rs. 9,950 (free shipping)
-  const stockBeforeM = memDb.state.products.get('prod-1').size_stock['M'];
-  const createRes = await callHandler(ordersHandler, {
+  // 4b. Unconfigured advance payment method rejected honestly
+  const badWalletRes = await callHandler(ordersHandler, {
     method: 'POST',
     body: {
-      customerName: 'Staging E2E Tester',
-      phone: '0300-1112233',
-      email: 'staging-test@khaas.pk',
+      customerName: 'Test Customer',
+      phone: '03001112233',
       province: 'Punjab',
       city: 'Lahore',
-      address: 'House 99-Test, Sector K, DHA Lahore',
-      paymentMethod: 'cod',
+      address: 'House 12, Street 4, Gulberg III',
+      paymentMethod: 'jazzcash',
+      walletNumber: '03001112233',
       deliveryMethod: 'standard',
-      promoCode: 'KHAAS500',
       isTest: true,
-      items: [
-        {
-          productId: 'prod-1',
-          selectedSize: 'M',
-          selectedColor: 'Emerald Zari',
-          quantity: 1,
-          unitPricePKR: 100, // tampered value ignored by server
-        },
-      ],
+      items: [{ productId: 'prod-2', selectedSize: '40 (UK 6)', selectedColor: 'Saddle Tan', quantity: 1 }],
     },
+  });
+  assert.equal(badWalletRes.status, 400);
+  console.log('✓ Unconfigured JazzCash transfer rejected server-side with 400');
+
+  // 5. Full E2E test COD order + idempotency verification
+  const stockBeforeM = memDb.state.products.get('prod-1').size_stock['M'];
+  const idempKey = 'test-idemp-e2e-001';
+  const createPayload = {
+    customerName: 'Staging E2E Tester',
+    phone: '0300-1112233',
+    email: 'staging-test@khaas.pk',
+    province: 'Punjab',
+    city: 'Lahore',
+    address: 'House 99-Test, Sector K, DHA Lahore',
+    paymentMethod: 'cod',
+    deliveryMethod: 'standard',
+    promoCode: 'KHAAS500',
+    idempotencyKey: idempKey,
+    isTest: true,
+    items: [
+      {
+        productId: 'prod-1',
+        selectedSize: 'M',
+        selectedColor: 'Emerald Zari',
+        quantity: 1,
+        unitPricePKR: 100, // tampered value ignored by server
+      },
+    ],
+  };
+  const createRes = await callHandler(ordersHandler, {
+    method: 'POST',
+    body: createPayload,
   });
   assert.equal(createRes.status, 201);
   const testOrder = createRes.json.order;
@@ -510,7 +558,17 @@ async function run() {
   assert.equal(testOrder.totalPKR, 9950);
   assert.equal(testOrder.items[0].size, 'Stitched (M)');
   assert.equal(memDb.state.products.get('prod-1').size_stock['M'], stockBeforeM - 1);
-  console.log(`✓ E2E Test COD Order created: ${testOrder.orderId}, Total Rs. ${testOrder.totalPKR}, stock decremented ${stockBeforeM} -> ${stockBeforeM - 1}`);
+
+  // Duplicate submit with same idempotencyKey returns existing order without double stock decrement
+  const replayRes = await callHandler(ordersHandler, {
+    method: 'POST',
+    body: createPayload,
+  });
+  assert.equal(replayRes.status, 200);
+  assert.equal(replayRes.json.idempotentReplay, true);
+  assert.equal(replayRes.json.order.orderId, testOrder.orderId);
+  assert.equal(memDb.state.products.get('prod-1').size_stock['M'], stockBeforeM - 1);
+  console.log(`✓ E2E Test COD Order + idempotent replay verified: ${testOrder.orderId}, Total Rs. ${testOrder.totalPKR}`);
 
   // 6. Single-use promo rejected on second order by same mobile
   const reuseRes = await callHandler(ordersHandler, {
@@ -543,7 +601,10 @@ async function run() {
   });
   assert.equal(goodTrack.status, 200);
   assert.equal(goodTrack.json.order.orderId, testOrder.orderId);
-  console.log('✓ Track-order enforces Order ID + full mobile match');
+  assert.equal(goodTrack.json.order.customerName, undefined, 'Tracking must never expose full name');
+  assert.equal(goodTrack.json.order.address, undefined, 'Tracking must never expose street address');
+  assert.equal(goodTrack.json.order.phone, undefined, 'Tracking must never expose phone');
+  console.log('✓ Track-order enforces Order ID + full mobile and masks customer PII');
 
   // 8. Review rejected before order is marked delivered
   const earlyReview = await callHandler(reviewsHandler, {
@@ -642,6 +703,19 @@ async function run() {
   const logoutRes = await callHandler(adminLogoutHandler, { method: 'POST' });
   assert.equal(logoutRes.status, 200);
   console.log(`✓ Test order ${testOrder.orderId} deleted & stock restored to ${stockBeforeM}`);
+
+  // 12. Contact inquiry & newsletter persistence
+  const contactRes = await callHandler(contactHandler, {
+    method: 'POST',
+    body: { name: 'Tester', phone: '03001112233', message: 'Testing persisted contact message' },
+  });
+  assert.equal(contactRes.status, 201);
+  const nlRes = await callHandler(newsletterHandler, {
+    method: 'POST',
+    body: { email: 'test-user@khaas.pk' },
+  });
+  assert.equal(nlRes.status, 201);
+  console.log('✓ Contact inquiry and newsletter subscription persisted in DB');
 }
 
 run().catch((err) => {

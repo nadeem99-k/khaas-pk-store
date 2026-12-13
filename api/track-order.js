@@ -1,12 +1,14 @@
 import { isValidPkPhone, normalizePkPhone } from '../shared/catalogData.js';
-import { getInitializedDb, mapOrderRowToApi } from './_lib/db.js';
+import { getInitializedDb, mapOrderRowToPublicTracking } from './_lib/db.js';
 import { getQueryParams, handleApiError, sendJson } from './_lib/http.js';
+import { checkRateLimit } from './_lib/rateLimit.js';
 
 export function createTrackOrderHandler(getDb = getInitializedDb) {
   return async function handler(req, res) {
     if (req.method !== 'GET') {
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
+    if (!checkRateLimit(req, res, 'track-order', 20, 60_000)) return;
 
     const q = getQueryParams(req);
     const orderId = String(q.orderId || '').trim().toUpperCase();
@@ -37,9 +39,10 @@ export function createTrackOrderHandler(getDb = getInitializedDb) {
         [rows[0].order_id]
       );
 
+      // Never return customerName, phone, email, or street address in public tracking response
       return sendJson(res, 200, {
         ok: true,
-        order: mapOrderRowToApi(rows[0], itemRows),
+        order: mapOrderRowToPublicTracking(rows[0], itemRows),
       });
     } catch (err) {
       return handleApiError(res, err);

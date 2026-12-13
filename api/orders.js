@@ -13,6 +13,7 @@ import {
   mapOrderRowToApi,
 } from './_lib/db.js';
 import { handleApiError, readJsonBody, sendJson } from './_lib/http.js';
+import { checkRateLimit } from './_lib/rateLimit.js';
 
 function generateOrderId(isTest) {
   const pktNow = new Date(Date.now() + 5 * 60 * 60 * 1000);
@@ -26,6 +27,7 @@ export function createOrdersHandler(getDb = getInitializedDb) {
     if (req.method !== 'POST') {
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
+    if (!checkRateLimit(req, res, 'orders', 15, 60_000)) return;
 
     let body;
     try {
@@ -50,6 +52,10 @@ export function createOrdersHandler(getDb = getInitializedDb) {
     const giftWrap = Boolean(body.giftWrap);
     const giftMessage = giftWrap ? String(body.giftMessage || '').trim().slice(0, 200) : '';
     const isTest = Boolean(body.isTest);
+    const idempotencyKey =
+      String(body.idempotencyKey || req.headers?.['idempotency-key'] || '')
+        .trim()
+        .slice(0, 128) || null;
     const lines = Array.isArray(body.items) ? body.items : [];
 
     if (!customerName || customerName.length < 2) {
@@ -75,6 +81,35 @@ export function createOrdersHandler(getDb = getInitializedDb) {
         error: 'Selected payment method is not supported.',
       });
     }
+    const accountTitle = (
+      process.env.MANUAL_ACCOUNT_TITLE ||
+      process.env.VITE_MANUAL_ACCOUNT_TITLE ||
+      ''
+    ).trim();
+    if (
+      paymentMethod === 'jazzcash' &&
+      !(accountTitle && (process.env.MANUAL_JAZZCASH_NUMBER || process.env.VITE_MANUAL_JAZZCASH_NUMBER))
+    ) {
+      return sendJson(res, 400, {
+        error: 'JazzCash transfer is currently unavailable. Please select Cash on Delivery.',
+      });
+    }
+    if (
+      paymentMethod === 'easypaisa' &&
+      !(accountTitle && (process.env.MANUAL_EASYPAISA_NUMBER || process.env.VITE_MANUAL_EASYPAISA_NUMBER))
+    ) {
+      return sendJson(res, 400, {
+        error: 'Easypaisa transfer is currently unavailable. Please select Cash on Delivery.',
+      });
+    }
+    if (
+      paymentMethod === 'bank' &&
+      !(accountTitle && (process.env.MANUAL_BANK_IBAN || process.env.VITE_MANUAL_BANK_IBAN))
+    ) {
+      return sendJson(res, 400, {
+        error: 'Bank IBFT transfer is currently unavailable. Please select Cash on Delivery.',
+      });
+    }
     if (deliveryMethod !== 'standard' && deliveryMethod !== 'express') {
       return sendJson(res, 400, { error: 'Invalid delivery method.' });
     }
@@ -96,6 +131,24 @@ export function createOrdersHandler(getDb = getInitializedDb) {
 
     const client = await db.connect();
     try {
+      if (idempotencyKey) {
+        const { rows: existingOrderRows } = await client.query(
+          'SELECT * FROM orders WHERE idempotency_key = $1 LIMIT 1',
+          [idempotencyKey]
+        );
+        if (existingOrderRows.length > 0) {
+          const { rows: existingItems } = await client.query(
+            'SELECT * FROM order_items WHERE order_id = $1 ORDER BY id ASC',
+            [existingOrderRows[0].order_id]
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            idempotentReplay: true,
+            order: mapOrderRowToApi(existingOrderRows[0], existingItems),
+          });
+        }
+      }
+
       await client.query('BEGIN');
 
       const { rows: redeemedRows } = await client.query(
@@ -226,7 +279,7 @@ export function createOrdersHandler(getDb = getInitializedDb) {
           gift_wrap, gift_message, gift_wrap_fee_pkr,
           shipping_pkr, total_pkr, promo_code,
           status, status_step, courier, tracking_number, estimated_delivery_text,
-          is_test, timeline
+          is_test, idempotency_key, timeline
         ) VALUES (
           $1, NOW(), NOW(),
           $2, $3, $4, $5,
@@ -237,7 +290,7 @@ export function createOrdersHandler(getDb = getInitializedDb) {
           $19, $20, $21,
           $22, $23, $24,
           $25, $26, $27, '', $28,
-          $29, $30::jsonb
+          $29, $30, $31::jsonb
         ) RETURNING *`,
         [
           orderId,
@@ -269,6 +322,7 @@ export function createOrdersHandler(getDb = getInitializedDb) {
           courier,
           pricing.estimatedDeliveryText,
           isTest,
+          idempotencyKey,
           JSON.stringify(timeline),
         ]
       );

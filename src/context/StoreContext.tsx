@@ -23,6 +23,7 @@ import {
   fetchLiveCatalogApi,
   submitReviewApi,
 } from '../utils/api';
+import { trackEvent } from '../utils/analytics';
 
 export interface PromoResult {
   ok: boolean;
@@ -271,15 +272,46 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const [cart, setCart] = useState<CartItem[]>(() => {
-    const saved = readJsonStorage<CartItem[]>(STORAGE_KEYS.CART, []);
-    return saved.map((item) => {
-      const canonical = PRODUCTS.find((p) => p.id === item.product.id) || item.product;
-      return {
-        ...item,
-        product: canonical,
-        unitPricePKR: getVariantPricePKR(canonical, item.selectedSize),
-      };
-    });
+    try {
+      const saved = readJsonStorage<unknown>(STORAGE_KEYS.CART, []);
+      if (!Array.isArray(saved)) return [];
+      const merged = new Map<string, CartItem>();
+      for (const raw of saved) {
+        const item = raw as Partial<CartItem> | null;
+        const pid = item?.product?.id;
+        if (!pid || typeof item?.quantity !== 'number' || item.quantity <= 0) continue;
+        const canonical = PRODUCTS.find((p) => p.id === pid);
+        if (!canonical) continue;
+        const size =
+          typeof item.selectedSize === 'string' && canonical.sizes.includes(item.selectedSize)
+            ? item.selectedSize
+            : canonical.sizes[0];
+        if (!size) continue;
+        const avail = getSizeStock(canonical, size);
+        if (avail <= 0) continue;
+        const color =
+          typeof item.selectedColor === 'string' && item.selectedColor
+            ? item.selectedColor
+            : canonical.colors[0]?.label || 'Standard';
+        const key = `${canonical.id}::${size}::${color}`;
+        const existing = merged.get(key);
+        const qty = Math.min(avail, Math.max(1, Math.floor(item.quantity)));
+        if (existing) {
+          existing.quantity = Math.min(avail, existing.quantity + qty);
+        } else {
+          merged.set(key, {
+            product: canonical,
+            quantity: qty,
+            selectedSize: size,
+            selectedColor: color,
+            unitPricePKR: getVariantPricePKR(canonical, size),
+          });
+        }
+      }
+      return Array.from(merged.values());
+    } catch {
+      return [];
+    }
   });
   const [wishlist, setWishlist] = useState<string[]>(() =>
     readJsonStorage(STORAGE_KEYS.WISHLIST, [])
@@ -471,6 +503,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (options?.openDrawer !== false) {
       setIsCartOpen(true);
     }
+    trackEvent('add_to_cart', {
+      currency: 'PKR',
+      value: unitPricePKR * Math.min(availableStock, qty),
+      items: [
+        {
+          item_id: product.sku,
+          item_name: product.name,
+          item_variant: `${sizeLabel} • ${chosenColor}`,
+          price: unitPricePKR,
+          quantity: Math.min(availableStock, qty),
+        },
+      ],
+    });
     pushToast('Added to Bag', `${product.name} (${sizeLabel} • ${chosenColor})`, 'success');
     return true;
   };

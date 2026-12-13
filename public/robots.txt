@@ -1,6 +1,11 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /api/
 Disallow: /cart
 Disallow: /checkout
+Disallow: /wishlist
+Disallow: /track-order
+Disallow: /*?*
 
 Sitemap: https://khaas.pk/sitemap.xml

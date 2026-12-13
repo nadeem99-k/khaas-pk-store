@@ -10,11 +10,13 @@ import {
 import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
 import { CATEGORIES, ORIGIN_CITIES } from '../data/storeData';
+import { CATEGORY_EDITORIALS } from '../data/seoContent';
 import { CategoryId, Product } from '../types';
 import { formatPrice } from '../utils/currency';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
@@ -39,7 +41,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
 
-  // Sync URL query params (?city=Lahore&q=kurta)
+  // Sync URL query params (?city=Lahore&search=kurta or ?q=kurta)
   useEffect(() => {
     const cityParam = query.get('city');
     if (cityParam && ORIGIN_CITIES.includes(cityParam)) {
@@ -47,7 +49,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
     } else if (!cityParam) {
       setOriginCity('All Cities');
     }
-    const qParam = query.get('q');
+    const qParam = query.get('search') ?? query.get('q');
     if (qParam !== null) {
       setSearchQuery(qParam);
     }
@@ -55,6 +57,8 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
 
   const activeCategoryMeta =
     CATEGORIES.find((c) => c.id === categoryParam) || CATEGORIES[0];
+  const editorial =
+    categoryParam !== 'all' ? CATEGORY_EDITORIALS[categoryParam] : undefined;
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -127,28 +131,77 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
           {
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
-            name: activeCategoryMeta.name,
+            name: editorial?.h1 || activeCategoryMeta.name,
             description: activeCategoryMeta.seoDescription,
             url: `${SITE_URL}${canonicalPath}`,
             numberOfItems: filteredProducts.length,
           },
+          ...(editorial
+            ? [
+                {
+                  '@context': 'https://schema.org',
+                  '@type': 'FAQPage',
+                  mainEntity: editorial.faqs.map((f) => ({
+                    '@type': 'Question',
+                    name: f.q,
+                    acceptedAnswer: { '@type': 'Answer', text: f.a },
+                  })),
+                },
+              ]
+            : []),
         ]}
       />
 
       <Breadcrumbs items={breadcrumbItems} />
 
+      {editorial && (
+        <div className="mb-6 rounded-3xl overflow-hidden bg-white border border-[#E7E0D0] grid md:grid-cols-12 shadow-xs">
+          <div className="md:col-span-5 aspect-[16/10] md:aspect-auto bg-[#EAE2D1]">
+            <OptimizedImage
+              src={editorial.heroImage}
+              alt={editorial.heroAlt}
+              priority
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-center">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
+              {activeCategoryMeta.name} •{' '}
+              <span lang="ur" dir="rtl">
+                {activeCategoryMeta.urdu}
+              </span>
+            </p>
+            <h1 className="font-serif-editorial text-2xl sm:text-4xl font-bold text-[#141A16] mt-1">
+              {editorial.h1}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#5C645E] mt-2">
+              {activeCategoryMeta.seoDescription}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
-            Curated Pakistani Catalog • {activeCategoryMeta.urdu}
-          </p>
-          <h1 className="font-serif-editorial text-3xl sm:text-4xl lg:text-5xl font-bold text-[#141A16] mt-0.5">
-            {activeCategoryMeta.name}
-            {originCity !== 'All Cities' && (
-              <span className="text-[#0B5D3B] font-semibold"> • {originCity}</span>
-            )}
-          </h1>
+          {!editorial && (
+            <>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#0B5D3B]">
+                Curated Pakistani Catalog •{' '}
+                <span lang="ur" dir="rtl">
+                  {activeCategoryMeta.urdu}
+                </span>
+              </p>
+              <h1 className="font-serif-editorial text-3xl sm:text-4xl lg:text-5xl font-bold text-[#141A16] mt-0.5">
+                {categoryParam === 'all'
+                  ? 'Pakistani Artisan Fashion, Footwear & Heritage Crafts'
+                  : activeCategoryMeta.name}
+                {originCity !== 'All Cities' && (
+                  <span className="text-[#0B5D3B] font-semibold"> • {originCity}</span>
+                )}
+              </h1>
+            </>
+          )}
           <p className="text-sm text-[#5C645E] mt-1.5 max-w-2xl">
             Showing <strong>{filteredProducts.length}</strong> authentic Pakistani creations • Eligible for Cash on Delivery nationwide
           </p>
@@ -387,6 +440,52 @@ export const ShopPage: React.FC<ShopPageProps> = ({ categoryParam = 'all' }) => 
             ))}
           </div>
         </div>
+      )}
+
+      {editorial && (
+        <section className="mt-12 rounded-3xl bg-white border border-[#E7E0D0] p-6 sm:p-8 space-y-6">
+          <div className="space-y-3">
+            <h2 className="font-serif-editorial text-2xl sm:text-3xl font-bold text-[#141A16]">
+              {editorial.heading}
+            </h2>
+            {editorial.paragraphs.map((para) => (
+              <p key={para.slice(0, 24)} className="text-sm text-[#323A34] leading-relaxed">
+                {para}
+              </p>
+            ))}
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                to={`/guides/${editorial.guideSlug}`}
+                className="text-xs font-bold text-[#0B5D3B] hover:underline"
+              >
+                {editorial.guideLabel} →
+              </Link>
+              <Link
+                to="/faq"
+                className="text-xs font-bold text-[#5C645E] hover:text-[#0B5D3B] hover:underline"
+              >
+                Read Shipping &amp; COD FAQ →
+              </Link>
+            </div>
+          </div>
+
+          <div className="pt-5 border-t border-[#E7E0D0] space-y-3">
+            <h3 className="font-serif-editorial text-xl font-bold text-[#141A16]">
+              Frequently Asked Questions — {activeCategoryMeta.name}
+            </h3>
+            <div className="grid md:grid-cols-2 gap-3">
+              {editorial.faqs.map((faq) => (
+                <div
+                  key={faq.q}
+                  className="rounded-2xl bg-[#FAF8F3] border border-[#EAE2D1] p-4 space-y-1"
+                >
+                  <p className="text-xs sm:text-sm font-bold text-[#141A16]">{faq.q}</p>
+                  <p className="text-xs text-[#4A524C] leading-relaxed">{faq.a}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
     </div>
   );

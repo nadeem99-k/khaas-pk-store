@@ -79,6 +79,7 @@ export interface CreateOrderPayload {
   promoCode?: string;
   giftWrap?: boolean;
   giftMessage?: string;
+  idempotencyKey?: string;
   isTest?: boolean;
   items: {
     productId: string;
@@ -170,4 +171,25 @@ export function moderateAdminReviewApi(reviewId: string, status: 'approved' | 'r
     method: 'PATCH',
     body: JSON.stringify({ reviewId, status }),
   });
+}
+
+export function submitContactApi(payload: { name: string; phone?: string; message: string }) {
+  return requestJson<{ inquiryId: string; message: string }>('/api/contact', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function subscribeNewsletterApi(email: string) {
+  return requestJson<{ message: string }>('/api/newsletter', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function getAdminInquiriesApi() {
+  return requestJson<{
+    inquiries: { id: string; created_at: string; name: string; phone: string; message: string; status: string }[];
+    subscribers: { id: number; created_at: string; email: string }[];
+  }>('/api/admin/inquiries', { method: 'GET' });
 }

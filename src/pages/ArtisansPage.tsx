@@ -3,51 +3,8 @@ import { MapPin, ArrowRight, Award, Users, ShieldCheck } from 'lucide-react';
 import { Link } from '../context/RouterContext';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
-
-const CRAFTS_BY_CITY = [
-  {
-    city: 'Lahore',
-    filterCity: 'Lahore',
-    craft: 'Walled City Zardozi & Tailoring',
-    image: '/images/womens-lawn.jpg',
-    desc: '100-count Swiss lawn, bridal tilla embroidery & bespoke cotton-karandi tailoring crafted by Gulberg and Androon Lahore master tailors.',
-  },
-  {
-    city: 'Peshawar',
-    filterCity: 'Peshawar',
-    craft: 'Charsadda & Namak Mandi Leather',
-    image: '/images/peshawari-chappal.jpg',
-    desc: 'Hand-welted vegetable-tanned cowhide Peshawari chappals crafted by third-generation cobblers using solid brass buckles.',
-  },
-  {
-    city: 'Multan',
-    filterCity: 'Multan',
-    craft: 'Hussain Agahi Blue Kashikari',
-    image: '/images/multani-pottery.jpg',
-    desc: 'Mineral-oxide cobalt blue & turquoise glazed ceramics hand-painted and fired in traditional Multani kilns.',
-  },
-  {
-    city: 'Hunza & Swat',
-    filterCity: 'Hunza',
-    craft: 'Islampur Looms & Karakoram Harvest',
-    image: '/images/hunza-honey.jpg',
-    desc: 'Pure sheep-wool handloom shawls from Swat Valley, raw Himalayan Sidr honey, and sun-dried organic mountain delicacies.',
-  },
-  {
-    city: 'Hyderabad (Bhit Shah)',
-    filterCity: 'Hyderabad',
-    craft: 'Khatri Block-Printed Sindhi Ajrak',
-    image: '/images/sindhi-ajrak.jpg',
-    desc: '14-stage vegetable-dyed hand-block printed cotton Ajrak printed with carved acacia wood blocks and natural indigo & madder dyes.',
-  },
-  {
-    city: 'Chiniot & Bahawalpur',
-    filterCity: 'Chiniot',
-    craft: 'Sheesham Tarkashi & Rohi Tilla',
-    image: '/images/chiniot-box.jpg',
-    desc: 'Kiln-seasoned rosewood keepsake boxes inlaid with brass wire in Chiniot alongside cushioned tilla khussas from Bahawalpur.',
-  },
-];
+import { ARTISAN_WORKSHOPS } from '../data/seoContent';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 export const ArtisansPage: React.FC = () => {
   const breadcrumbs = [
@@ -120,39 +77,49 @@ export const ArtisansPage: React.FC = () => {
 
       {/* Regional Workshop Cards */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {CRAFTS_BY_CITY.map((item) => (
+        {ARTISAN_WORKSHOPS.map((item) => (
           <article
-            key={item.city}
+            key={item.slug}
             className="group rounded-3xl bg-white border border-[#E7E0D0] overflow-hidden shadow-xs hover:shadow-xl transition-all flex flex-col"
           >
-            <div className="aspect-[16/10] bg-[#F2EFE7] overflow-hidden relative">
-              <img
+            <Link to={`/artisans/${item.slug}`} className="block aspect-[16/10] bg-[#F2EFE7] overflow-hidden relative">
+              <OptimizedImage
                 src={item.image}
-                alt={`${item.craft} in ${item.city}`}
-                loading="lazy"
+                alt={`${item.workshopName} in ${item.city}`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#141A16]/80 backdrop-blur-sm px-3 py-1 rounded-full">
                 <MapPin className="w-3.5 h-3.5 text-[#F4C465]" />
                 {item.city}
               </span>
-            </div>
+            </Link>
             <div className="p-5 flex-1 flex flex-col justify-between">
               <div>
                 <h2 className="font-serif-editorial text-2xl font-bold text-[#141A16]">
-                  {item.craft}
+                  <Link to={`/artisans/${item.slug}`} className="hover:text-[#0B5D3B]">
+                    {item.workshopName}
+                  </Link>
                 </h2>
+                <p className="text-xs font-semibold text-[#85580A] mt-0.5">{item.craftFocus}</p>
                 <p className="text-xs sm:text-sm text-[#5C645E] mt-2 leading-relaxed">
-                  {item.desc}
+                  {item.overview}
                 </p>
               </div>
-              <Link
-                to={`/shop?city=${encodeURIComponent(item.filterCity)}`}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5D3B] mt-4 hover:underline"
-              >
-                Explore {item.filterCity} Crafts
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-[#F2EDE2]">
+                <Link
+                  to={`/artisans/${item.slug}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5D3B] hover:underline"
+                >
+                  Workshop Profile
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  to={`/shop?city=${encodeURIComponent(item.city.split(' ')[0])}`}
+                  className="text-xs font-semibold text-[#5C645E] hover:text-[#141A16]"
+                >
+                  Shop Creations →
+                </Link>
+              </div>
             </div>
           </article>
         ))}

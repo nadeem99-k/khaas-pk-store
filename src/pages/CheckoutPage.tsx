@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   MapPin,
   Truck,
@@ -14,6 +14,14 @@ import {
   MessageCircle,
   Info,
 } from 'lucide-react';
+import {
+  HAS_MANUAL_BANK,
+  HAS_MANUAL_EASYPAISA,
+  HAS_MANUAL_JAZZCASH,
+  MANUAL_PAYMENT_CONFIG,
+  OWNER_CONTACT,
+} from '../config/storeConfig';
+import { trackEvent } from '../utils/analytics';
 import { useStore } from '../context/StoreContext';
 import { Link, useRouter } from '../context/RouterContext';
 import {
@@ -108,6 +116,26 @@ export const CheckoutPage: React.FC = () => {
   const [walletNumber, setWalletNumber] = useState('');
   const [paymentProofRef, setPaymentProofRef] = useState('');
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  );
+
+  useEffect(() => {
+    if (cart.length > 0 && step === 1) {
+      trackEvent('begin_checkout', {
+        currency: 'PKR',
+        value: Math.max(0, cartSubtotalPKR - discountPKR),
+        items: cart.map((i) => ({
+          item_id: i.product.sku,
+          item_name: i.product.name,
+          price: i.unitPricePKR,
+          quantity: i.quantity,
+        })),
+      });
+    }
+  }, [step, cart.length]);
 
   const resolvedCity = city;
   const isMetroCity = EXPRESS_ELIGIBLE_CITIES.includes(resolvedCity);
@@ -177,7 +205,9 @@ export const CheckoutPage: React.FC = () => {
       // ignore
     }
     if (!codAllowed && paymentMethod === 'cod') {
-      setPaymentMethod('bank');
+      if (HAS_MANUAL_BANK) setPaymentMethod('bank');
+      else if (HAS_MANUAL_JAZZCASH) setPaymentMethod('jazzcash');
+      else if (HAS_MANUAL_EASYPAISA) setPaymentMethod('easypaisa');
     }
     return true;
   };
@@ -216,6 +246,7 @@ export const CheckoutPage: React.FC = () => {
       promoCode: promoCode || undefined,
       giftWrap,
       giftMessage: giftWrap && giftMessage.trim() ? giftMessage.trim() : undefined,
+      idempotencyKey,
       items: cart.map((item) => ({
         productId: item.product.id,
         selectedSize: item.selectedSize,
@@ -232,6 +263,17 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
 
+    trackEvent('purchase', {
+      transaction_id: res.order.orderId,
+      currency: 'PKR',
+      value: res.order.totalPKR,
+      shipping: res.order.shippingPKR,
+    });
+    setIdempotencyKey(
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    );
     setPlacedOrder(res.order);
     clearCart();
     setStep(4);
@@ -407,6 +449,7 @@ export const CheckoutPage: React.FC = () => {
                       </label>
                       <input
                         type="tel"
+                        inputMode="tel"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="0300-1234567"
@@ -633,26 +676,35 @@ export const CheckoutPage: React.FC = () => {
                         desc: 'Pay cash at your doorstep. Confirmed by call/WhatsApp before dispatch.',
                         icon: <PackageCheck className="w-5 h-5 text-[#0B5D3B]" />,
                         disabled: !codAllowed,
+                        enabled: true,
                       },
                       {
                         id: 'jazzcash' as PaymentMethod,
                         title: 'JazzCash Mobile Account',
-                        desc: 'Send to our JazzCash merchant account and enter your transaction ref.',
+                        desc: 'Manual transfer to our merchant mobile account; verified via TID & WhatsApp screenshot.',
                         icon: <Smartphone className="w-5 h-5 text-[#B42318]" />,
+                        disabled: false,
+                        enabled: HAS_MANUAL_JAZZCASH,
                       },
                       {
                         id: 'easypaisa' as PaymentMethod,
                         title: 'Easypaisa Wallet',
-                        desc: 'Transfer via Easypaisa and share your TID or screenshot on WhatsApp.',
+                        desc: 'Manual transfer via Easypaisa; share TID or WhatsApp screenshot before dispatch.',
                         icon: <Smartphone className="w-5 h-5 text-[#0B5D3B]" />,
+                        disabled: false,
+                        enabled: HAS_MANUAL_EASYPAISA,
                       },
                       {
                         id: 'bank' as PaymentMethod,
-                        title: 'Raast / Meezan Bank IBFT',
-                        desc: 'Instant zero-fee Raast or IBAN transfer before dispatch.',
+                        title: 'Raast / Bank IBFT',
+                        desc: 'Manual zero-fee Raast or IBAN transfer verified by staff before dispatch.',
                         icon: <Building2 className="w-5 h-5 text-[#85580A]" />,
+                        disabled: false,
+                        enabled: HAS_MANUAL_BANK,
                       },
-                    ].map((opt) => (
+                    ]
+                      .filter((opt) => opt.enabled)
+                      .map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
@@ -686,16 +738,21 @@ export const CheckoutPage: React.FC = () => {
                         {paymentMethod === 'jazzcash' ? 'JazzCash' : 'Easypaisa'} Payment Instructions
                       </p>
                       <p className="text-[#323A34]">
-                        Account Title: <strong>Khaas Heritage Retail</strong> • Merchant Mobile:{' '}
-                        <strong>0300-5422775</strong> • Exact Amount:{' '}
-                        <strong>{formatPrice(totalPKR, 'PKR')}</strong>
+                        Account Title: <strong>{MANUAL_PAYMENT_CONFIG.accountTitle}</strong> • Merchant Mobile:{' '}
+                        <strong>
+                          {paymentMethod === 'jazzcash'
+                            ? MANUAL_PAYMENT_CONFIG.jazzcashNumber
+                            : MANUAL_PAYMENT_CONFIG.easypaisaNumber}
+                        </strong>{' '}
+                        • Exact Amount: <strong>{formatPrice(totalPKR, 'PKR')}</strong>
                       </p>
                       <p className="text-[#5C645E]">
-                        Include your mobile number in the transfer reference, or WhatsApp your screenshot to +92 300 5422775 after placing the order.
+                        Include your mobile number in the transfer reference and share your screenshot on WhatsApp ({OWNER_CONTACT.whatsappDisplay}) after placing the order for staff verification.
                       </p>
                       <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
                         <input
                           type="tel"
+                          inputMode="tel"
                           value={walletNumber}
                           onChange={(e) => setWalletNumber(e.target.value)}
                           placeholder="Your sender 03XX number *"
@@ -716,12 +773,14 @@ export const CheckoutPage: React.FC = () => {
                     <div className="rounded-2xl bg-[#FAF8F3] border border-[#DED6C4] p-4 text-xs space-y-2">
                       <p className="font-bold text-[#141A16]">Khaas.pk Raast / Bank IBFT Instructions</p>
                       <p className="text-[#323A34]">
-                        Bank: <strong>Meezan Bank Limited</strong> • Account Title:{' '}
-                        <strong>Khaas Heritage Retail Pvt Ltd</strong>
+                        Bank: <strong>{MANUAL_PAYMENT_CONFIG.bankName || 'Bank IBFT'}</strong> • Account Title:{' '}
+                        <strong>{MANUAL_PAYMENT_CONFIG.accountTitle}</strong>
                       </p>
                       <p className="text-[#323A34] font-mono break-all">
-                        IBAN: PK36MEZN0002140104829103 • Raast ID: 0300-5422775 • Amount:{' '}
-                        {formatPrice(totalPKR, 'PKR')}
+                        IBAN: {MANUAL_PAYMENT_CONFIG.bankIban} • Amount: {formatPrice(totalPKR, 'PKR')}
+                      </p>
+                      <p className="text-[#5C645E]">
+                        Quote your mobile number in the transfer reference and confirm via WhatsApp ({OWNER_CONTACT.whatsappDisplay}) screenshot. Orders dispatch after staff payment verification.
                       </p>
                       <input
                         type="text"

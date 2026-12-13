@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS orders (
       'confirmed',
       'packed',
       'shipped',
+      'dispatched',
       'out_for_delivery',
       'delivered',
       'cancelled',
@@ -58,6 +59,7 @@ CREATE TABLE IF NOT EXISTS orders (
   tracking_number TEXT NOT NULL DEFAULT '',
   estimated_delivery_text TEXT NOT NULL DEFAULT '',
   is_test BOOLEAN NOT NULL DEFAULT FALSE,
+  idempotency_key TEXT UNIQUE,
   timeline JSONB NOT NULL DEFAULT '[]'::jsonb
 );
 
@@ -105,3 +107,18 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 
 CREATE INDEX IF NOT EXISTS idx_reviews_product_status ON reviews (product_id, status);
+
+CREATE TABLE IF NOT EXISTS inquiries (
+  id TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new'
+);
+
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  id SERIAL PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  email TEXT NOT NULL UNIQUE
+);

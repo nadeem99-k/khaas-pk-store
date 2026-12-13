@@ -5,6 +5,8 @@ import { useRouter } from '../context/RouterContext';
 
 import { FREE_DELIVERY_THRESHOLD_PKR } from '../data/storeData';
 import { formatPrice } from '../utils/currency';
+import { HAS_MANUAL_JAZZCASH, OWNER_CONTACT } from '../config/storeConfig';
+import { trackEvent } from '../utils/analytics';
 
 export const WhatsAppWidget: React.FC = () => {
   const { cartSubtotalPKR, discountPKR, currency } = useStore();
@@ -40,8 +42,9 @@ export const WhatsAppWidget: React.FC = () => {
             ? 'Your bag already qualifies for FREE standard delivery across Pakistan!'
             : `Add ${formatPrice(rem, currency)} more (post-discount) to unlock free standard shipping.`;
       } else if (trimmed.toLowerCase().includes('cod') || trimmed.toLowerCase().includes('pay')) {
-        reply =
-          'Cash on Delivery (up to Rs. 35,000), manual JazzCash, Easypaisa & Raast Bank IBFT transfers (verified before dispatch) are supported.';
+        reply = HAS_MANUAL_JAZZCASH
+          ? 'Cash on Delivery (up to Rs. 35,000) and manual wallet/IBFT transfers are supported.'
+          : 'Cash on Delivery (up to Rs. 35,000) across 53 Pakistani cities is supported.';
       }
       setMessages((prev) => [...prev, { from: 'bot', text: reply }]);
     }, 350);
@@ -99,9 +102,10 @@ export const WhatsAppWidget: React.FC = () => {
               Track Parcel
             </button>
             <a
-              href="https://wa.me/923005422775?text=Assalam-o-Alaikum%20Khaas.pk%2C%20I%20have%20a%20question%20about%20an%20order."
+              href={`https://wa.me/${OWNER_CONTACT.whatsappDigits}?text=Assalam-o-Alaikum%20Khaas.pk%2C%20I%20have%20a%20question%20about%20an%20order.`}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackEvent('whatsapp_click', { source: 'widget_chat_link' })}
               className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#25D366]/15 border border-[#25D366]/40 text-[#0B5D3B]"
             >
               Chat on WhatsApp ↗
@@ -134,7 +138,12 @@ export const WhatsAppWidget: React.FC = () => {
       )}
 
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setOpen((v) => {
+            if (!v) trackEvent('whatsapp_click', { source: 'floating_button' });
+            return !v;
+          });
+        }}
         className="w-11 h-11 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white shadow-xl flex items-center justify-center transition-transform hover:scale-105 cursor-pointer"
         aria-label="Open WhatsApp support chat"
         title="Chat on WhatsApp Concierge"

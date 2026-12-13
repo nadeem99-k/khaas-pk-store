@@ -37,6 +37,9 @@ import {
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
+import { OptimizedImage } from '../components/OptimizedImage';
+import { ARTISAN_WORKSHOPS } from '../data/seoContent';
+import { trackEvent } from '../utils/analytics';
 
 const ALL_REVIEW_CITIES = Array.from(
   new Set(Object.values(PAKISTAN_CITIES).flat().filter((c) => !c.startsWith('Other')))
@@ -111,6 +114,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
       setActiveTab('details');
       setVisibleReviews(5);
       recordProductView(product.id);
+      trackEvent('view_item', {
+        currency: 'PKR',
+        value: product.pricePKR,
+        items: [{ item_id: product.sku, item_name: product.name, price: product.pricePKR }],
+      });
     }
   }, [product?.id]);
 
@@ -349,15 +357,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
             aria-label={`${product.name} image gallery. Use left and right arrow keys to switch photos.`}
           >
             <div
-              className="relative aspect-square w-full rounded-2xl overflow-hidden bg-[#EAE2D1] border border-[#E7E0D0] group"
+              className="relative aspect-square w-full rounded-2xl overflow-hidden bg-[#EAE2D1] border border-[#E7E0D0] group cursor-zoom-in"
+              onClick={() => setZoomOpen(true)}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
-              <img
+              <OptimizedImage
                 src={galleryImages[activePhotoIdx] || galleryImages[0]}
                 alt={`${product.name} (${selectedColor}) — View ${activePhotoIdx + 1}`}
-                onClick={() => setZoomOpen(true)}
-                className="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-105"
+                priority
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               {discount && (
                 <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#B42318] text-white text-xs font-extrabold">
@@ -416,7 +425,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                       : 'border-[#E7E0D0] opacity-80 hover:opacity-100'
                   }`}
                 >
-                  <img
+                  <OptimizedImage
                     src={imgUrl}
                     alt={`${product.name} (${selectedColor}) thumbnail ${idx + 1}`}
                     className="w-full h-full object-cover"
@@ -427,7 +436,21 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
 
             <div className="rounded-2xl bg-[#FAF8F3] border border-[#E7E0D0] p-3.5 flex items-center justify-between gap-2 text-xs">
               <div>
-                <p className="font-bold text-[#141A16]">{product.artisanWorkshop}</p>
+                {(() => {
+                  const matchedWorkshop = ARTISAN_WORKSHOPS.find((w) =>
+                    w.productIds.includes(product.id)
+                  );
+                  return matchedWorkshop ? (
+                    <Link
+                      to={`/artisans/${matchedWorkshop.slug}`}
+                      className="font-bold text-[#141A16] hover:text-[#0B5D3B] hover:underline block"
+                    >
+                      {product.artisanWorkshop} →
+                    </Link>
+                  ) : (
+                    <p className="font-bold text-[#141A16]">{product.artisanWorkshop}</p>
+                  );
+                })()}
                 <p className="text-[#5C645E]">
                   {product.soldCount > 0 ? `${product.soldCount} sold • ` : ''}
                   <strong className={activeStock <= 5 ? 'text-[#B42318]' : 'text-[#0B5D3B]'}>
@@ -469,7 +492,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
                   <span>{`Made in ${product.originCity}`}</span>
                 </span>
-                <span className="text-[#5C645E]">{product.urduTag}</span>
+                <span lang="ur" dir="rtl" className="text-[#5C645E]">{product.urduTag}</span>
                 <span className="text-[#5C645E]">{`• SKU: ${product.sku}`}</span>
               </div>
 
@@ -611,7 +634,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ slug }) =>
                         setSizeError('');
                         setQty((q) => Math.min(q, Math.max(1, sStock)));
                       }}
-                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all ${
+                      className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all ${
                         soldOutSize
                           ? 'bg-[#F2EFE7] text-[#8E958F] border-[#E7E0D0] line-through cursor-not-allowed'
                           : active

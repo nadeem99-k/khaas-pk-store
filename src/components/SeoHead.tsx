@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
+import { SITE_URL as CONFIG_SITE_URL } from '../config/storeConfig';
 
-export const SITE_URL = 'https://khaas.pk';
+export const SITE_URL = CONFIG_SITE_URL;
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/images/hero-banner.jpg`;
 
 interface SeoHeadProps {
@@ -53,10 +54,17 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
       ? ogImage
       : `${SITE_URL}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
 
+    const isPreviewHost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname.endsWith('.vercel.app') ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1');
+    const shouldNoIndex = Boolean(noindex || isPreviewHost);
+
     document.title = title;
 
     upsertMeta('name', 'description', description);
-    upsertMeta('name', 'robots', noindex ? 'noindex, follow' : 'index, follow');
+    upsertMeta('name', 'robots', shouldNoIndex ? 'noindex, nofollow' : 'index, follow');
     if (keywords) {
       upsertMeta('name', 'keywords', keywords);
     }
@@ -70,6 +78,8 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertMeta('property', 'og:image', resolvedImage);
+    upsertMeta('property', 'og:image:width', '1200');
+    upsertMeta('property', 'og:image:height', '630');
 
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', title);

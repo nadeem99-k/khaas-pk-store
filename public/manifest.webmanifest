@@ -1,0 +1,22 @@
+{
+  "name": "Khaas.pk — Pakistani Fashion, Craft & Heritage Store",
+  "short_name": "Khaas.pk",
+  "description": "Curated Pakistani artisanal crafts, tailored Pret & Kurtas, Charsadda Peshawari chappals, Multani blue pottery, Swat shawls, and Hunza honey.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#0B5D3B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

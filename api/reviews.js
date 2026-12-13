@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { isValidPkPhone, normalizePkPhone } from '../shared/catalogData.js';
 import { getInitializedDb } from './_lib/db.js';
 import { getQueryParams, handleApiError, readJsonBody, sendJson } from './_lib/http.js';
+import { checkRateLimit } from './_lib/rateLimit.js';
 
 export function createReviewsHandler(getDb = getInitializedDb) {
   return async function handler(req, res) {
@@ -45,6 +46,7 @@ export function createReviewsHandler(getDb = getInitializedDb) {
     }
 
     if (req.method === 'POST') {
+      if (!checkRateLimit(req, res, 'reviews', 8, 60_000)) return;
       let body;
       try {
         body = await readJsonBody(req);

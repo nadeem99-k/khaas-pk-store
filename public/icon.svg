@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#0B5D3B" />
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="none" stroke="#C8922A" stroke-opacity="0.45" stroke-width="1.5" />
+  <text
+    x="50%"
+    y="54%"
+    dominant-baseline="middle"
+    text-anchor="middle"
+    font-family="Georgia, serif"
+    font-size="34"
+    font-weight="700"
+    fill="#F4C465"
+  >&#x062E;</text>
+</svg>

@@ -13,6 +13,7 @@ import {
 } from '../utils/currency';
 import { SeoHead, SITE_URL } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
+import { OptimizedImage } from '../components/OptimizedImage';
 
 export const BundlesPage: React.FC = () => {
   const { products, currency, addBundleToCart } = useStore();
@@ -128,7 +129,7 @@ export const BundlesPage: React.FC = () => {
           return (
             <article
               key={bundle.id}
-              className="rounded-3xl bg-white border border-[#E7E0D0] p-5 sm:p-6 shadow-xs hover:shadow-xl hover:border-[#0B5D3B]/35 transition-all flex flex-col justify-between"
+              className="min-w-0 rounded-3xl bg-white border border-[#E7E0D0] p-5 sm:p-6 shadow-xs hover:shadow-xl hover:border-[#0B5D3B]/35 transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
@@ -140,7 +141,9 @@ export const BundlesPage: React.FC = () => {
                 </div>
 
                 <h2 className="font-serif-editorial text-2xl font-bold text-[#141A16] leading-tight">
-                  {bundle.title}
+                  <Link to={`/bundles/${bundle.id}`} className="hover:text-[#0B5D3B]">
+                    {bundle.title}
+                  </Link>
                 </h2>
                 <p className="text-xs text-[#5C645E] mt-1.5 leading-relaxed">
                   {bundle.subtitle}
@@ -155,10 +158,9 @@ export const BundlesPage: React.FC = () => {
                       title={`View ${prod.name}`}
                     >
                       <div className="aspect-square rounded-xl overflow-hidden bg-[#EAE2D1]">
-                        <img
+                        <OptimizedImage
                           src={prod.image}
                           alt={prod.name}
-                          loading="eager"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </div>
@@ -202,7 +204,7 @@ export const BundlesPage: React.FC = () => {
                               setItemChoice(bundle.id, prod.id, { size: e.target.value })
                             }
                             aria-label={`Select size for ${prod.name}`}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DED6C4] text-[11px] font-semibold outline-none focus:border-[#0B5D3B]"
+                            className="w-full min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#DED6C4] text-[11px] font-semibold outline-none focus:border-[#0B5D3B]"
                           >
                             {(prod.category === 'fashion' || prod.category === 'footwear') &&
                               prod.sizes.length > 1 && <option value="">Select Size *</option>}
@@ -231,7 +233,7 @@ export const BundlesPage: React.FC = () => {
                               setItemChoice(bundle.id, prod.id, { color: e.target.value })
                             }
                             aria-label={`Select color for ${prod.name}`}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#DED6C4] text-[11px] font-semibold outline-none focus:border-[#0B5D3B]"
+                            className="w-full min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#DED6C4] text-[11px] font-semibold outline-none focus:border-[#0B5D3B]"
                           >
                             {prod.colors.map((c) => (
                               <option key={c.label} value={c.label}>
@@ -281,6 +283,12 @@ export const BundlesPage: React.FC = () => {
                   <ShoppingBag className="w-4 h-4" />
                   <span>{allInStock ? 'Add Complete Set to Bag' : 'Bundle Item Sold Out'}</span>
                 </button>
+                <Link
+                  to={`/bundles/${bundle.id}`}
+                  className="block text-center text-xs font-bold text-[#0B5D3B] hover:underline mt-2.5"
+                >
+                  View Bundle Breakdown →
+                </Link>
               </div>
             </article>
           );

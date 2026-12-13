@@ -17,6 +17,7 @@ export const ORDER_STATUS_TO_STEP = {
   confirmed: 1,
   packed: 2,
   shipped: 3,
+  dispatched: 3,
   out_for_delivery: 4,
   delivered: 5,
   cancelled: -1,
@@ -28,6 +29,7 @@ export const ORDER_STATUS_LABELS = {
   confirmed: 'Order Confirmed',
   packed: 'Packed at Artisan Hub',
   shipped: 'Dispatched via Courier',
+  dispatched: 'Dispatched via Courier',
   out_for_delivery: 'Out for Delivery',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
@@ -111,8 +113,10 @@ const SCHEMA_STATEMENTS = [
     tracking_number TEXT NOT NULL DEFAULT '',
     estimated_delivery_text TEXT NOT NULL DEFAULT '',
     is_test BOOLEAN NOT NULL DEFAULT FALSE,
+    idempotency_key TEXT UNIQUE,
     timeline JSONB NOT NULL DEFAULT '[]'::jsonb
   )`,
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key TEXT UNIQUE`,
   `CREATE INDEX IF NOT EXISTS idx_orders_phone_norm ON orders (phone_norm)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at DESC)`,
   `CREATE TABLE IF NOT EXISTS order_items (
@@ -152,6 +156,19 @@ const SCHEMA_STATEMENTS = [
     moderated_at TIMESTAMPTZ
   )`,
   `CREATE INDEX IF NOT EXISTS idx_reviews_product_status ON reviews (product_id, status)`,
+  `CREATE TABLE IF NOT EXISTS inquiries (
+    id TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new'
+  )`,
+  `CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+    id SERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    email TEXT NOT NULL UNIQUE
+  )`,
 ];
 
 export async function ensureSchema(db) {
@@ -186,6 +203,44 @@ export async function getInitializedDb() {
   const pool = getPool();
   await ensureSchema(pool);
   return pool;
+}
+
+export function mapOrderRowToPublicTracking(row, items = []) {
+  return {
+    orderId: row.order_id,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+    city: row.city,
+    province: row.province,
+    paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status,
+    deliveryMethod: row.delivery_method,
+    items: items.map((it) => ({
+      productId: it.product_id,
+      name: it.name,
+      image: it.image,
+      size: it.size_label,
+      sizeKey: it.size_key,
+      color: it.color,
+      quantity: Number(it.quantity),
+      pricePKR: Number(it.unit_price_pkr),
+    })),
+    subtotalPKR: Number(row.subtotal_pkr),
+    bundleDiscountPKR: Number(row.bundle_discount_pkr || 0),
+    promoDiscountPKR: Number(row.promo_discount_pkr || 0),
+    discountPKR: Number(row.discount_pkr || 0),
+    giftWrap: Boolean(row.gift_wrap),
+    giftWrapFeePKR: row.gift_wrap_fee_pkr ? Number(row.gift_wrap_fee_pkr) : undefined,
+    shippingPKR: Number(row.shipping_pkr),
+    totalPKR: Number(row.total_pkr),
+    promoCode: row.promo_code || undefined,
+    status: row.status,
+    statusStep: Number(row.status_step),
+    courier: row.courier,
+    trackingNumber: row.tracking_number || '',
+    estimatedDeliveryText: row.estimated_delivery_text || '',
+    isTest: Boolean(row.is_test),
+    timeline: Array.isArray(row.timeline) ? row.timeline : [],
+  };
 }
 
 export function mapOrderRowToApi(row, items = []) {

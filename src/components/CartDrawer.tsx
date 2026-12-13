@@ -21,6 +21,7 @@ import {
   STANDARD_SHIPPING_FEE_PKR,
 } from '../data/storeData';
 import { formatPrice, formatSelectedSizeLabel } from '../utils/currency';
+import { OptimizedImage } from './OptimizedImage';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -50,15 +51,16 @@ export const CartDrawer: React.FC = () => {
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
 
-  if (!isCartOpen) return null;
-
   const totalQty = cart.reduce((s, i) => s + i.quantity, 0);
   const afterDiscount = Math.max(0, cartSubtotalPKR - discountPKR);
   const remainingForFree = Math.max(0, FREE_DELIVERY_THRESHOLD_PKR - afterDiscount);
 
+  // Always call hooks unconditionally above any early return (fixes React #310 crash)
   useEffect(() => {
     setPromoError('');
   }, [totalQty, cartSubtotalPKR, discountPKR, promoCode]);
+
+  if (!isCartOpen) return null;
   const progressPct = Math.min(
     100,
     Math.round((afterDiscount / FREE_DELIVERY_THRESHOLD_PKR) * 100)
@@ -90,6 +92,9 @@ export const CartDrawer: React.FC = () => {
       onClick={() => setIsCartOpen(false)}
     >
       <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Shopping Bag"
         className="w-full max-w-md bg-[#FAF8F3] h-full shadow-2xl flex flex-col animate-slide-in-right border-l border-[#E7E0D0]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -181,9 +186,9 @@ export const CartDrawer: React.FC = () => {
                   <Link
                     to={`/product/${item.product.slug}`}
                     onClick={() => setIsCartOpen(false)}
-                    className="w-20 h-20 rounded-xl overflow-hidden bg-[#F2EFE7] shrink-0"
+                    className="w-20 h-20 rounded-xl overflow-hidden bg-[#F2EFE7] shrink-0 block"
                   >
-                    <img
+                    <OptimizedImage
                       src={item.product.image}
                       alt={item.product.name}
                       className="w-full h-full object-cover"

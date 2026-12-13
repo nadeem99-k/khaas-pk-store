@@ -32,7 +32,7 @@ const ORDER_STATUS_OPTIONS: { value: OrderStatusCode; label: string }[] = [
   { value: 'pending_confirmation', label: 'Pending Confirmation (COD / Payment)' },
   { value: 'confirmed', label: 'Confirmed' },
   { value: 'packed', label: 'Packed at Artisan Hub' },
-  { value: 'shipped', label: 'Dispatched via Courier' },
+  { value: 'dispatched', label: 'Dispatched via Courier' },
   { value: 'out_for_delivery', label: 'Out for Delivery' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'cancelled', label: 'Cancelled (Restores Stock)' },
@@ -218,11 +218,9 @@ export const AdminPage: React.FC = () => {
 
           {!checkingSession && !authConfigured ? (
             <div className="rounded-2xl bg-[#FAF8F3] border border-[#DED6C4] p-4 text-xs text-[#4A524C] space-y-1.5">
-              <p className="font-bold text-[#141A16]">Server Admin Auth Not Configured</p>
+              <p className="font-bold text-[#141A16]">Administration Unavailable</p>
               <p>
-                Set <code className="font-mono">ADMIN_PASSWORD_HASH</code>,{' '}
-                <code className="font-mono">ADMIN_SESSION_SECRET</code>, and{' '}
-                <code className="font-mono">DATABASE_URL</code> in server environment variables to enable staff sign-in.
+                Store administration is currently unavailable on this deployment. Please contact the store owner.
               </p>
             </div>
           ) : (

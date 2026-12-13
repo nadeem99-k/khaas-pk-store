@@ -1,21 +1,38 @@
 import React, { useState } from 'react';
 import { MapPin, Phone, Mail, Clock, Send, CheckCircle2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { SeoHead, SITE_URL } from '../components/SeoHead';
+import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs, buildBreadcrumbJsonLd } from '../components/Breadcrumbs';
+import { submitContactApi } from '../utils/api';
+import { OWNER_CONTACT } from '../config/storeConfig';
 
 export const ContactPage: React.FC = () => {
   const { pushToast } = useStore();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formErr, setFormErr] = useState('');
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !message.trim()) return;
+    if (submitting || !name.trim() || !message.trim()) return;
+    setFormErr('');
+    setSubmitting(true);
+    const res = await submitContactApi({
+      name: name.trim(),
+      phone: phone.trim() || undefined,
+      message: message.trim(),
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      setFormErr(res.error || 'Unable to submit message right now. Please contact us on WhatsApp.');
+      pushToast('Submission Unavailable', res.error || 'Use WhatsApp concierge instead.', 'warning');
+      return;
+    }
     setSent(true);
-    pushToast('Message Received!', 'Our Lahore concierge will reply on WhatsApp shortly.', 'success');
+    pushToast('Message Saved', res.message || 'Our concierge will reply shortly.', 'success');
     setName('');
     setPhone('');
     setMessage('');
@@ -32,23 +49,7 @@ export const ContactPage: React.FC = () => {
         title="Contact Khaas.pk — Lahore & Karachi Studios | WhatsApp Concierge"
         description="Visit our Lahore Gulberg III or Karachi Clifton Block 4 studios, or reach Khaas.pk Urdu/English concierge on WhatsApp (+92 300 5422775)."
         canonicalPath="/contact"
-        jsonLd={[
-          buildBreadcrumbJsonLd(breadcrumbs),
-          {
-            '@context': 'https://schema.org',
-            '@type': 'LocalBusiness',
-            name: 'Khaas.pk Flagship Studio Lahore',
-            url: `${SITE_URL}/contact`,
-            telephone: '+92-300-5422775',
-            email: 'salam@khaas.pk',
-            address: {
-              '@type': 'PostalAddress',
-              streetAddress: 'MM Alam Road, Gulberg III',
-              addressLocality: 'Lahore',
-              addressCountry: 'PK',
-            },
-          },
-        ]}
+        jsonLd={[buildBreadcrumbJsonLd(breadcrumbs)]}
       />
 
       <Breadcrumbs items={breadcrumbs} />
@@ -77,7 +78,7 @@ export const ContactPage: React.FC = () => {
                 <div>
                   <p className="font-bold text-[#141A16]">Lahore Studio</p>
                   <p className="text-xs text-[#5C645E]">
-                    Suite 14, Gulberg III (Off MM Alam Road), Lahore
+                    {OWNER_CONTACT.lahoreStudio}
                   </p>
                 </div>
               </div>
@@ -86,7 +87,7 @@ export const ContactPage: React.FC = () => {
                 <div>
                   <p className="font-bold text-[#141A16]">Karachi Studio</p>
                   <p className="text-xs text-[#5C645E]">
-                    Building 8-C, Block 4, Clifton, Karachi
+                    {OWNER_CONTACT.karachiStudio}
                   </p>
                 </div>
               </div>
@@ -176,12 +177,18 @@ export const ContactPage: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF8F3] border border-[#DED6C4] text-sm outline-none focus:border-[#0B5D3B]"
                 />
               </div>
+              {formErr && (
+                <p className="text-xs font-semibold text-[#B42318] bg-[#B42318]/10 px-3 py-2 rounded-xl">
+                  {formErr}
+                </p>
+              )}
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] text-white text-sm font-bold cursor-pointer"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0B5D3B] hover:bg-[#08472D] disabled:opacity-60 text-white text-sm font-bold cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                Send Message
+                {submitting ? 'Sending...' : 'Send Message'}
               </button>
             </form>
           )}

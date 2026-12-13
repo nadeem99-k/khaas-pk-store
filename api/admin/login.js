@@ -6,18 +6,20 @@ import {
   verifyPasswordHash,
 } from '../_lib/auth.js';
 import { readJsonBody, sendJson } from '../_lib/http.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
 
 export function createAdminLoginHandler() {
   return async function handler(req, res) {
     if (req.method !== 'POST') {
       return sendJson(res, 405, { error: 'Method not allowed' });
     }
+    if (!checkRateLimit(req, res, 'admin-login', 10, 15 * 60_000)) return;
 
     const cfg = getAdminConfig();
     if (!cfg.configured) {
+      console.error('[Khaas.pk Auth] Missing ADMIN_PASSWORD_HASH or ADMIN_SESSION_SECRET in server env.');
       return sendJson(res, 503, {
-        error:
-          'Server admin authentication is not configured yet (ADMIN_PASSWORD_HASH and ADMIN_SESSION_SECRET are required on the server).',
+        error: 'Store administration is currently unavailable.',
       });
     }
 

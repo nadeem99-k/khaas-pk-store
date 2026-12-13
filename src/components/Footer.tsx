@@ -2,6 +2,12 @@ import React from 'react';
 import { Link } from '../context/RouterContext';
 import { CATEGORIES } from '../data/storeData';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
+import {
+  HAS_MANUAL_BANK,
+  HAS_MANUAL_EASYPAISA,
+  HAS_MANUAL_JAZZCASH,
+  OWNER_CONTACT,
+} from '../config/storeConfig';
 
 export const Footer: React.FC = () => {
   return (
@@ -25,31 +31,31 @@ export const Footer: React.FC = () => {
               <p className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-[#F4C465] shrink-0 mt-0.5" />
                 <span>
-                  Suite 14, MM Alam Road, Gulberg III, Lahore • Bldg 8-C, Block 4, Clifton, Karachi
+                  {OWNER_CONTACT.lahoreStudio} • {OWNER_CONTACT.karachiStudio}
                 </span>
               </p>
               <p className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[#F4C465] shrink-0" />
-                <a href="https://wa.me/923005422775" target="_blank" rel="noopener noreferrer" className="hover:text-[#F4C465]">
-                  +92 300 5422775 (WhatsApp Concierge)
+                <a href={`https://wa.me/${OWNER_CONTACT.whatsappDigits}`} target="_blank" rel="noopener noreferrer" className="hover:text-[#F4C465]">
+                  {OWNER_CONTACT.whatsappDisplay} (WhatsApp Concierge)
                 </a>
               </p>
               <p className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-[#F4C465] shrink-0" />
-                <a href="mailto:salam@khaas.pk" className="hover:text-[#F4C465]">
-                  salam@khaas.pk
+                <a href={`mailto:${OWNER_CONTACT.supportEmail}`} className="hover:text-[#F4C465]">
+                  {OWNER_CONTACT.supportEmail}
                 </a>
               </p>
               <p className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-[#F4C465] shrink-0" />
-                <span>Mon–Sun, 10:00 AM – 10:00 PM PKT</span>
+                <span>{OWNER_CONTACT.supportHours}</span>
               </p>
             </div>
           </div>
 
           {/* Departments */}
           <div>
-            <h4 className="text-sm font-bold text-white mb-3.5">Shop Departments</h4>
+            <h3 className="text-sm font-bold text-white mb-3.5">Shop Departments</h3>
             <ul className="space-y-2.5 text-xs text-stone-200">
               <li>
                 <Link to="/shop" className="hover:text-[#F4C465] transition-colors">
@@ -62,7 +68,7 @@ export const Footer: React.FC = () => {
                     to={`/shop/${cat.id}`}
                     className="hover:text-[#F4C465] transition-colors"
                   >
-                    {cat.name} ({cat.urdu})
+                    {cat.name} (<span lang="ur" dir="rtl">{cat.urdu}</span>)
                   </Link>
                 </li>
               ))}
@@ -76,11 +82,21 @@ export const Footer: React.FC = () => {
 
           {/* Customer Care & Policies */}
           <div>
-            <h4 className="text-sm font-bold text-white mb-3.5">Customer Care &amp; Policies</h4>
+            <h3 className="text-sm font-bold text-white mb-3.5">Customer Care &amp; Policies</h3>
             <ul className="space-y-2.5 text-xs text-stone-200">
               <li>
                 <Link to="/about" className="hover:text-[#F4C465] transition-colors">
                   About Khaas.pk &amp; Workshops
+                </Link>
+              </li>
+              <li>
+                <Link to="/faq" className="hover:text-[#F4C465] transition-colors">
+                  Frequently Asked Questions (FAQ)
+                </Link>
+              </li>
+              <li>
+                <Link to="/guides" className="hover:text-[#F4C465] transition-colors">
+                  Care, Sizing &amp; COD Guides
                 </Link>
               </li>
               <li>
@@ -118,15 +134,15 @@ export const Footer: React.FC = () => {
 
           {/* Payments & Currency */}
           <div>
-            <h4 className="text-sm font-bold text-white mb-3.5">
+            <h3 className="text-sm font-bold text-white mb-3.5">
               Payments &amp; Couriers
-            </h4>
+            </h3>
             <div className="flex flex-wrap gap-2">
               {[
                 'Cash on Delivery',
-                'JazzCash',
-                'Easypaisa',
-                'Raast IBFT',
+                ...(HAS_MANUAL_JAZZCASH ? ['JazzCash'] : []),
+                ...(HAS_MANUAL_EASYPAISA ? ['Easypaisa'] : []),
+                ...(HAS_MANUAL_BANK ? ['Raast IBFT'] : []),
                 'TCS Express',
                 'Leopards COD',
               ].map((badge) => (

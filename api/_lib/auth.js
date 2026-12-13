@@ -111,8 +111,9 @@ export function buildSessionCookieHeader(token, clear = false) {
 
 export function requireAdminSession(req, res) {
   if (!isAdminAuthConfigured()) {
+    console.error('[Khaas.pk Auth] Missing ADMIN_PASSWORD_HASH or ADMIN_SESSION_SECRET in server env.');
     sendJson(res, 503, {
-      error: 'Admin server authentication is not configured (missing ADMIN_PASSWORD_HASH / ADMIN_SESSION_SECRET).',
+      error: 'Store administration is currently unavailable.',
       code: 'ADMIN_AUTH_NOT_CONFIGURED',
     });
     return null;
